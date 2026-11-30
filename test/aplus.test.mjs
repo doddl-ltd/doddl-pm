@@ -104,3 +104,19 @@ test('build, approve, translate and send, with Claude faked', async () => {
   const r = await aplusOp(db, user, { asin: 'B074DZSKV6', op: 'send', markets: ['UK', 'DE'] })
   assert.deepEqual(r.markets, [{ market: 'UK', sent: true }, { market: 'DE', skipped: 'translation not approved yet' }])
 })
+
+test('the master A+ is the live UK page as read, approved document first; blank when none is live', async () => {
+  const { importedFromLive } = await import('../lib/pm/aplus.js')
+  const live = [
+    { ref: 'old', name: 'Draft page', status: 'DRAFT', modules: [{ type: 'header image text', texts: [], images: [] }] },
+    { ref: '336f', name: 'A7M_Toddler Utensils Set of 3', status: 'APPROVED', modules: [{ type: 'header image text', texts: [], images: [{ url: 'https://m.media-amazon.com/x.png' }] }, { type: 'comparison table', texts: ['a'], images: [] }] },
+  ]
+  const r = importedFromLive(live, { readAt: '2026-11-30T09:48:00Z', now: new Date('2026-11-30T11:00:00Z'), by: 'Jon' })
+  assert.equal(r.ref, '336f')
+  assert.equal(r.modules.length, 2)
+  assert.equal(r.modules[1].type, 'comparison table')
+  assert.equal(r.market, 'UK')
+  assert.equal(importedFromLive([]), null)
+  assert.equal(importedFromLive(null), null)
+  assert.equal(importedFromLive([{ ref: 'e', status: 'APPROVED', modules: [] }]), null)
+})

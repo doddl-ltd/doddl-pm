@@ -916,8 +916,35 @@ function AplusTab({ data, isMobile, lead, detail }) {
           <Note>{data.aplus.draft ? `A draft exists (${data.aplus.draft.status}, updated ${fmtWhen(data.aplus.draft.updated_at)}).` : 'No draft yet.'} After Jon and Laura sign it off it goes with the store's send; Amazon reviews A+ (up to 7 days), then it shows here as live.</Note>
         </Panel>
       )}
+      <MasterAplus data={data} lead={lead} isMobile={isMobile} />
       {detail({ asin: lead.asin, marketplace: lead.marketplace }, 'aplus')}
     </div>
+  )
+}
+// The master A+ (Jon 2026-11-30): the live UK page kept exactly as Amazon shows it (migration 53); blank when the UK has
+// none, for Jon to build one below.
+function MasterAplus({ data, lead, isMobile }) {
+  const [imp, setImp] = useState((data.aplus.draft && data.aplus.draft.imported) || null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const asin = (data.family && data.family.lead_asin) || lead.asin
+  const run = async () => { setBusy(true); setMsg(''); try { const r = await call('/api/listings/aplus', { asin, op: 'import_live' }); setImp(r.imported || null); setMsg(r.note || '') } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
+  const types = imp ? imp.modules.map(m => m.type) : []
+  return (
+    <Panel>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {imp ? <Chip bg={B.mint} fg={C.ok}>Master A+ = live UK page</Chip> : <Chip bg={B.cream} fg={C.warn}>Master A+ blank</Chip>}
+        <Lbl style={{ margin: 0 }}>{imp ? `"${imp.name || imp.ref}" · ${imp.modules.length} modules · read ${fmtWhen(imp.read_at)}` : 'No live UK A+ held as the master yet'}</Lbl>
+        <Btn disabled={busy} onClick={run}>{busy ? 'Reading…' : imp ? 'Re-import from the live UK page' : 'Import the live UK A+'}</Btn>
+      </div>
+      {msg ? <Note>{msg}</Note> : null}
+      {imp ? (
+        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) 260px', gap: 18, marginTop: 10, alignItems: 'start' }}>
+          <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden' }}><AplusPreview live={[imp]} /></div>
+          <div style={{ fontSize: 12, color: C.muted, display: 'flex', flexDirection: 'column', gap: 4 }}>{types.map((t, i) => <div key={i}>{i + 1}. {t}</div>)}</div>
+        </div>
+      ) : <Note>Kept exactly as Amazon shows it, comparison tables and Premium modules included. With no live UK page the master stays blank: build one with the page builder below.</Note>}
+    </Panel>
   )
 }
 

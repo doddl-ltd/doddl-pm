@@ -4,6 +4,7 @@ import { approvalError as fail } from '../../../lib/pm/approvals'
 
 // GET  /api/listings/aplus?asin=   -> { page, products: [{ marketplace, aplus }] } (the page and each market's A+ on Amazon)
 // POST /api/listings/aplus { asin, op, ... }   brief, images, build (Claude, about $0.20), edit, approve, translate, send
+//      { asin, op: 'import_live', market? }        the store's live A+ (UK by default) kept as the master A+, blank if none
 // Nothing here writes to Amazon: "send" hands each market to HQ for checks and an approval card.
 export const config = { maxDuration: 300 }
 
