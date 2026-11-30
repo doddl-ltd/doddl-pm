@@ -51,7 +51,16 @@ test('colour master: colour in the title, identity + colour kept per ASIN, Germa
   const m = colourMaster({ fm: fm2, colour: { asin: 'R', name: 'Dusky Rose' }, own, live: [{ name: 'item_weight', value: '0.168 kilograms', source: 'ours' }], imagesFor: () => [{ slot: 'MAIN', url: 'u' }] })
   assert.equal(m.copy.title, 'doddl Baby Bowl, Dusky Rose')
   const a = Object.fromEntries(m.attributes.map(x => [x.name, x.value]))
-  assert.deepEqual(a, { special_feature: 'Dishwasher Safe', item_weight: '0.168 kilograms', externally_assigned_product_identifier: 'EAN-R', color: 'Dusky Rose' })
+  assert.deepEqual(a, { externally_assigned_product_identifier: 'EAN-R', old_thing: 'x', special_feature: 'Dishwasher Safe', item_weight: '0.168 kilograms', color: 'Dusky Rose' })
+  // the colour's agreed attributes win over the family master and the live weights; removals stay removed
+  const agreed = { attributes: [{ name: 'brand', value: 'doddl', keep: true }, { name: 'model_name', value: '2in1bowlduskyrose', keep: true }, { name: 'item_weight', value: '0.2 kilograms', keep: true }, { name: 'import_designation', value: 'x', keep: false }] }
+  const m2 = colourMaster({ fm: fm2, colour: { asin: 'R', name: 'Dusky Rose' }, own: agreed, live: [{ name: 'item_weight', value: '0.168 kilograms', source: 'ours' }], imagesFor: () => [] })
+  const b = Object.fromEntries(m2.attributes.map(x => [x.name, [x.value, x.keep]]))
+  assert.deepEqual(b.brand, ['doddl', true])
+  assert.deepEqual(b.model_name, ['2in1bowlduskyrose', true])
+  assert.deepEqual(b.item_weight, ['0.2 kilograms', true])
+  assert.deepEqual(b.import_designation, ['x', false])
+  assert.equal(b.model_number, undefined)
   assert.deepEqual(m.images.MASTER, [{ slot: 'MAIN', url: 'u' }])
 })
 
