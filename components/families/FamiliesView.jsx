@@ -202,6 +202,14 @@ function FamilyPage({ code, isMobile, onBack, onOpenApproval, backLabel = 'Amazo
         <b style={{ fontSize: 15, color: signed.Jon && (signed.Laura || signed.solo) ? C.ok : '#8a6400' }}>{signed.Jon && (signed.Laura || signed.solo) ? `Approved by Jon, ${fmtDay(signed.Jon)}` : 'Not approved yet'}</b>
         <span style={{ flex: '1 1 240px', fontSize: 14, color: C.muted }}>{signed.Jon && (signed.Laura || signed.solo) ? 'Translations are being made for every store; each store comes to your Approvals to sign off before it goes to Amazon. Any edit returns this master to draft.' : `One click approves this English master, writes it to every colour and starts the translations of copy, pictures and A+ for every store${data.translate_estimate != null ? ` (about $${Number(data.translate_estimate).toFixed(2)})` : ''}. Each store then comes to your Approvals to sign off.`}</span>
         {!(signed.Jon && (signed.Laura || signed.solo)) ? <Btn primary onClick={() => op({ op: 'approve' })}>Approve</Btn> : <button type="button" onClick={() => op({ op: 'unapprove' })} style={editLink}>Undo approval</button>}
+        {signed.Jon && (signed.Laura || signed.solo) && (data.translation || []).length ? (() => {
+          const t = data.translation, on = t.filter(x => x.started), noPics = t.filter(x => !x.pictures)
+          return <div style={{ flex: '1 1 100%', fontSize: 13, color: C.muted }}>
+            <b style={{ color: B.indigo }}>Translations: {on.length} of {t.length} colour{t.length === 1 ? '' : 's'} running</b>
+            {noPics.length ? <span style={{ color: '#8a6400' }}> · waiting for master pictures on {noPics.map(x => x.sku || x.asin).join(', ')} (Images tab); they start when you approve again</span> : null}
+            {t.filter(x => x.error).map(x => <span key={x.asin}> · {x.sku || x.asin}: {x.error}</span>)}
+          </div>
+        })() : null}
       </div>
       {data.target ? <CardsPanel data={data} reload={reload} /> : null}
       {tab === 'master' ? <MasterTab data={data} isMobile={isMobile} op={op} lead={ukLead} reload={reload} onEdit={() => setOpen({ ...ukLead, startTab: 'master' })} /> : null}
