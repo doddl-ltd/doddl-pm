@@ -189,3 +189,22 @@ test('families use only listings the latest sweep of each store still saw', asyn
   ]
   assert.deepEqual(currentListings(rows).map(r => r.asin), ['A', 'B', 'D'])
 })
+
+test('translate once per family: a sister colour reuses the same picture and the same copy at no cost', async () => {
+  const { shareVariant } = await import('../lib/pm/translationShare.js')
+  const green = { asin: 'G', copy: { title: 'doddl Cutlery, Fresh Green', bullet_1: 'b' }, attributes: [{ name: 'color', value: 'Fresh Green' }, { name: 'model_name', value: 'cutleryfreshgreen' }], images: { MASTER: [{ url: img(0) }, { url: img(1) }, { url: img(2) }] }, variants: { DE: { status: 'approved', copy: { title: 'doddl Besteck, Fresh Green', bullet_1: 'b-de' }, attributes: { color: 'Fresh Green', model_name: 'cutleryfreshgreen', material: 'Kunststoff' } } } }
+  const rose = { asin: 'R', copy: { title: 'doddl Cutlery, Dusky Rose', bullet_1: 'b' }, attributes: [{ name: 'color', value: 'Dusky Rose' }, { name: 'model_name', value: 'cutleryduskyrose' }], images: { MASTER: [{ url: img(0) }, { url: img(1) }, { url: img(3) }] } }
+  const shared = [{ asin: 'G', locale: 'DE', source_url: img(1), status: 'approved' }, { asin: 'G', locale: 'DE', source_url: img(2), status: 'problem' }]
+  const q = agentQueue({ master: rose, sold: ['UK', 'DE'], shared, siblings: [green] })
+  assert.deepEqual(q.map(x => [x.kind, x.cost]), [['copy_share', 0], ['image_share', 0], ['image', 0.03]])
+  const v = shareVariant(green, rose, 'DE')
+  assert.equal(v.copy.title, 'doddl Besteck, Dusky Rose')
+  assert.deepEqual(v.attributes, { color: 'Dusky Rose', model_name: 'cutleryduskyrose', material: 'Kunststoff' })
+  // different English: no sharing
+  assert.equal(agentQueue({ master: { ...rose, copy: { title: 'other, Dusky Rose' } }, sold: ['DE'], siblings: [green] })[0].kind, 'copy')
+  // estimate: two colours with the same two pictures and copy cost the same as one
+  const a = { ...rose, asin: 'A', images: { MASTER: [{ url: img(0) }, { url: img(5) }] } }, b = { ...a, asin: 'B', attributes: [{ name: 'color', value: 'Indigo' }], copy: { title: 'doddl Cutlery, Indigo', bullet_1: 'b' } }
+  const seen = new Set()
+  const ea = estimate(a, ['DE', 'FR'], [], null, { seen }), eb = estimate(b, ['DE', 'FR'], [], null, { seen })
+  assert.equal(ea.images + eb.images, 2); assert.equal(ea.translations + eb.translations, 2)
+})
