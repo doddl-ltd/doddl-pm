@@ -177,3 +177,15 @@ test('listings deleted in Seller Central are recognised as gone', async () => {
   assert.equal(isGone('Buyable'), false)
   assert.equal(isGone(null), false)
 })
+
+test('families use only listings the latest sweep of each store still saw', async () => {
+  const { currentListings } = await import('../lib/pm/familiesServer.js')
+  const rows = [
+    { asin: 'A', marketplace: 'UK', checked_at: '2026-11-30T06:00:00Z' },
+    { asin: 'B', marketplace: 'UK', checked_at: '2026-11-29T20:00:00Z' },
+    { asin: 'C', marketplace: 'UK', checked_at: '2026-11-27T06:00:00Z' },
+    { asin: 'D', marketplace: 'CA', checked_at: '2026-11-20T06:00:00Z' },
+    { asin: 'E', marketplace: 'UK', checked_at: '2026-11-30T06:00:00Z', listing_status: 'Deleted in Seller Central (Jon, 2026-11-30)' },
+  ]
+  assert.deepEqual(currentListings(rows).map(r => r.asin), ['A', 'B', 'D'])
+})
