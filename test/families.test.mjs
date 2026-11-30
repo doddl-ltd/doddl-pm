@@ -206,3 +206,18 @@ test('search terms come from the searches not marked focus: whole phrases, most 
   const many = Array.from({ length: 40 }, (_, i) => ({ search_query: `phrase number ${i} long words here`, query_volume: 100 - i, choice: 'auto' }))
   assert.ok(Buffer.byteLength(searchTermsFromKeywords(many, {})) <= 249)
 })
+
+test('pack families borrow the single-item family keywords for search terms', async () => {
+  const { baseFamilyCode, mergeKeywords, searchTermsFromKeywords } = await import('../lib/pm/familyMaster.js')
+  assert.equal(baseFamilyCode('P-2IN1-BOWL-PACKS'), 'P-2IN1-BOWL')
+  assert.equal(baseFamilyCode('P-2IN1-BOWL-PACKS-2'), 'P-2IN1-BOWL')
+  assert.equal(baseFamilyCode('P-2IN1-BOWL-TWIN'), 'P-2IN1-BOWL')
+  assert.equal(baseFamilyCode('P-2IN1-BOWL'), 'P-2IN1-BOWL')
+  const own = [{ search_query: 'baby bowls', choice: 'focus' }, { search_query: 'suction bowl', choice: 'focus' }]
+  const base = [{ search_query: 'baby bowls', choice: 'auto', query_volume: 15000 }, { search_query: 'weaning bowl set', choice: 'auto', query_volume: 900 }]
+  const merged = mergeKeywords(own, base)
+  assert.equal(merged.length, 3)
+  assert.equal(merged.find(k => k.search_query === 'baby bowls').choice, 'focus')
+  assert.equal(searchTermsFromKeywords(own, { title: 'Twin pack' }), '')
+  assert.equal(searchTermsFromKeywords(merged, { title: 'Twin pack' }), 'weaning bowl set')
+})
