@@ -21,11 +21,12 @@ test('every difference from the master says what fixes it', () => {
   assert.equal(by('color').action, 'send')
   assert.equal(by('color').should, 'Fresh Green')
   assert.equal(by('model_name').should, '(remove)')
+  assert.equal(by('model_name').action, 'manual', 'Doddl HQ never sends model fields: Seller Central')
   assert.equal(by('age_range_description').action, 'extra', 'an attribute Amazon has and the master does not')
   assert.equal(by('item_name'), undefined, 'copy attributes are compared as copy, not as extras')
   assert.equal(by('recommended_browse_nodes'), undefined, 'per-store attributes are never scored')
   assert.equal(by('material'), undefined, 'matches the master')
-  assert.equal(a.to_send, 3)
+  assert.equal(a.to_send, 2)
   assert.equal(a.extra, 1)
 })
 

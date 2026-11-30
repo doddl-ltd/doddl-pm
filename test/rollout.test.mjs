@@ -218,3 +218,9 @@ test('send cards: English stores go from an approved master; other stores need t
   assert.equal(preApproval([{ asin: 'B', marketplace: 'UK', source: 'master' }], m), null)
   assert.equal(preApproval([{ asin: 'A', marketplace: 'UK', source: 'hand' }], m), null)
 })
+
+test('sends leave out the fields Doddl HQ never sends (brand, maker, model, identifiers, price)', async () => {
+  const { HQ_FIXED } = await import('../lib/pm/masterSend.js')
+  for (const f of ['brand', 'manufacturer', 'model_name', 'model_number', 'part_number', 'externally_assigned_product_identifier', 'list_price']) assert.ok(HQ_FIXED.has(f), f)
+  assert.ok(!HQ_FIXED.has('material'))
+})
