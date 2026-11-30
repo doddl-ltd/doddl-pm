@@ -33,7 +33,7 @@ test('translation needed only for words, not numbers, codes or true/false', () =
 test('English market: copy, attributes, removals and image slots against the master', () => {
   const p = planMarket({
     master, market: 'UK',
-    product: product([['color', 'Blue'], ['item_weight', '120 grams'], ['is_dishwasher_safe', 'true'], ['warranty_description', 'None']]),
+    product: { sku: 'DOD002', attributes: [['color', 'Blue'], ['item_weight', '120 grams'], ['is_dishwasher_safe', 'true'], ['warranty_description', 'None'], ['other_product_image_locator_2', 'https://m.media-amazon.com/images/I/y.jpg']].map(([name, value]) => ({ name, value, source: 'ours' })) },
     fields: fields({ Title: 'Old title', 'Bullet 1': 'Short handles', Description: 'Made for small hands.', 'Search terms': 'toddler cutlery', Images: [{ slot: 'MAIN', url: 'https://m.media-amazon.com/images/I/a.jpg' }, { slot: 'PT01', url: 'https://m.media-amazon.com/images/I/x.jpg' }, { slot: 'PT02', url: 'https://m.media-amazon.com/images/I/y.jpg' }] }),
     held: [],
   })
