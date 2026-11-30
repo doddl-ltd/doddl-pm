@@ -170,3 +170,10 @@ test('a person can set a colour onto the family browse node in one store', async
   assert.equal(saved.categories.BE.by, 'Jon')
   await assert.rejects(decideCategory(db, {}, { asin: 'B0FN8DY3Q9', market: 'BE', op: 'set', node: 'abc' }), /numeric/)
 })
+
+test('listings deleted in Seller Central are recognised as gone', async () => {
+  const { isGone } = await import('../lib/pm/familiesServer.js')
+  assert.equal(isGone('Deleted in Seller Central (Jon, 2026-11-30)'), true)
+  assert.equal(isGone('Buyable'), false)
+  assert.equal(isGone(null), false)
+})
