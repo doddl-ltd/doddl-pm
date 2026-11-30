@@ -8,7 +8,8 @@ test('Write SEO copy request: weighted words + lead phrase + rules; draft checks
   assert.equal(req.model, 'claude-haiku-5-5')
   const u = req.messages[0].content
   assert.match(u, /LEAD PHRASE: baby suction bowl/); assert.match(u, /bowl \| 1000 \| 2/); assert.match(u, /material: silicone/)
-  assert.match(req.system, /leftover|NOT already in the title/)
+  assert.match(req.system, /SEARCH TERMS: leave empty/)
+  assert.match(req.system, /AGES:/)
   const p = seoDraftProblems({ title: 'Bowl ' + 'x'.repeat(200), search_terms: 'doddl bowl', bullet_1: 'munchkin style' })
   assert.match(p.title, /over 200/); assert.match(p.search_terms, /Brand/); assert.match(p.notes, /Another brand/)
   assert.deepEqual(Object.keys(cleanCopy({ title: 'a', evil: 'x' })), ['title'])
@@ -188,4 +189,20 @@ test('keyword focus merges the family, adds own keywords and says where each sea
   assert.equal(s.conversion, 0.4)
   assert.equal(f.find(k => k.search_query === 'plate with lip').where, 'Missing')
   assert.ok(f.find(k => k.own))
+})
+
+test('search terms come from the searches not marked focus: whole phrases, most searched first, no brands, 249 bytes', async () => {
+  const { searchTermsFromKeywords } = await import('../lib/pm/familyMaster.js')
+  const kw = [
+    { search_query: 'toddler cutlery', query_volume: 9000, choice: 'focus' },
+    { search_query: 'kids cutlery set', query_volume: 5000, choice: 'auto' },
+    { search_query: 'bibado spoon', query_volume: 4000, choice: 'auto' },
+    { search_query: 'weaning spoons', query_volume: 3000, choice: 'watch' },
+    { search_query: 'orange baby bowl', query_volume: 2000, choice: 'out' },
+    { search_query: 'self feeding cutlery', query_volume: 1000, choice: 'auto' },
+  ]
+  const t = searchTermsFromKeywords(kw, { title: 'doddl Toddler Cutlery Set', bullet_1: 'Self feeding made easy with cutlery' })
+  assert.equal(t, 'kids cutlery set weaning spoons')
+  const many = Array.from({ length: 40 }, (_, i) => ({ search_query: `phrase number ${i} long words here`, query_volume: 100 - i, choice: 'auto' }))
+  assert.ok(Buffer.byteLength(searchTermsFromKeywords(many, {})) <= 249)
 })
