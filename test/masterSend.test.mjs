@@ -40,9 +40,10 @@ test('English market: copy, attributes, removals and image slots against the mas
   const by = Object.fromEntries(p.changes.map(c => [c.name, c]))
   assert.equal(by.Title.to, 'doddl Toddler Cutlery Set')
   assert.equal(by.color.to, 'Indigo')
-  assert.equal(by.warranty_description.remove, true)
+  assert.equal(by.warranty_description, undefined) // removals go to Seller Central
+  assert.ok(p.skipped.some(s => s.name === 'warranty_description'))
   assert.equal(by.other_product_image_locator_1.to, 'https://m.media-amazon.com/images/I/b.jpg')
-  assert.equal(by.other_product_image_locator_2.remove, true)
+  assert.equal(by.other_product_image_locator_2, undefined)
   assert.equal(by.main_product_image_locator, undefined)
   assert.equal(by.recommended_browse_nodes, undefined) // category IDs are per store, never sent
   assert.equal(by['Bullet 1'], undefined)
