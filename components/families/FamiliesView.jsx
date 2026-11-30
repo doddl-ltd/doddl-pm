@@ -199,12 +199,9 @@ function FamilyPage({ code, isMobile, onBack, onOpenApproval, backLabel = 'Amazo
         </nav>
       </div>
       <div style={{ background: signed.Jon && (signed.Laura || signed.solo) ? B.mint : B.cream, border: `1px solid ${signed.Jon && (signed.Laura || signed.solo) ? B.teal : B.yellow}`, borderRadius: 14, padding: '12px 18px', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 15, color: signed.Jon && (signed.Laura || signed.solo) ? C.ok : '#8a6400' }}>{signed.Jon && (signed.Laura || signed.solo) ? 'English master approved' : 'Draft'}{data.family_master ? ` · family master (${data.family_master.status})` : data.master ? ` · master ${data.master.master_sku || data.master.asin} (${data.master.status})` : ' · no master yet'}</b>
-        <span style={{ flex: '1 1 240px', fontSize: 14, color: C.muted }}>Stage 1: copy, colours, attributes, images and A+ in English. Translations start only once the structure is right in every store (Markets). Approval needs both names; any edit returns it to draft.</span>
-        <span style={{ fontSize: 13, fontWeight: 800 }}>Jon {signed.Jon ? `✓ ${fmtDay(signed.Jon)}` : '○'} · Laura {signed.Laura ? `✓ ${fmtDay(signed.Laura)}` : signed.solo ? 'not needed' : '○'}</span>
-        {!(signed.Jon && (signed.Laura || signed.solo)) ? <Btn primary onClick={() => op({ op: 'signoff' })}>Approve the master</Btn> : null}
-        {data.family_master && data.family_master.status === 'approved' ? <ConfirmBtn as={Btn} onConfirm={() => op({ op: 'master_apply' })} label="Apply to the colours" confirmLabel="Click again: write each colour's master" /> : null}
-        {signed.Jon && !signed.Laura && !signed.solo ? <ConfirmBtn as={Btn} onConfirm={() => op({ op: 'signoff', solo: true })} label="Approve without Laura" confirmLabel="Click again: approve without Laura" /> : null}
+        <b style={{ fontSize: 15, color: signed.Jon && (signed.Laura || signed.solo) ? C.ok : '#8a6400' }}>{signed.Jon && (signed.Laura || signed.solo) ? `Approved by Jon, ${fmtDay(signed.Jon)}` : 'Not approved yet'}</b>
+        <span style={{ flex: '1 1 240px', fontSize: 14, color: C.muted }}>One click approves this English master and writes it to every colour. Any edit returns it to draft.</span>
+        {!(signed.Jon && (signed.Laura || signed.solo)) ? <Btn primary onClick={() => op({ op: 'approve' })}>Approve</Btn> : <button type="button" onClick={() => op({ op: 'unapprove' })} style={editLink}>Undo approval</button>}
       </div>
       {data.target ? <CardsPanel data={data} reload={reload} /> : null}
       {tab === 'master' ? <MasterTab data={data} isMobile={isMobile} op={op} lead={ukLead} reload={reload} onEdit={() => setOpen({ ...ukLead, startTab: 'master' })} /> : null}
@@ -547,7 +544,7 @@ function CardsPanel({ data, reload }) {
     <Panel>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, font: `900 18px ${F}`, color: B.indigo, flex: 1 }}>Waiting for your approval</h2>
-        {cards.length ? <ConfirmBtn as={Btn} primary disabled={busy} onConfirm={approveAll} label={`Approve all ${cards.length}`} confirmLabel={`Click again: approve all ${cards.length} (without Laura)`} /> : <Chip bg={B.mint} fg={C.ok}>Nothing waiting</Chip>}
+        {cards.length ? <Btn primary disabled={busy} onClick={approveAll}>{busy ? 'Approving…' : `Approve all ${cards.length}`}</Btn> : <Chip bg={B.mint} fg={C.ok}>Nothing waiting</Chip>}
       </div>
       <Note>Store reviews, Doddl HQ's Amazon cards (each already passed Amazon's validation preview), new parents and moves for this family. Open any card to read it first; Approve all records you as the approver and decides the two-person cards without Laura (you said she is not needed on this family).</Note>
       {msg ? <div role="status" style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: B.indigo }}>{msg}</div> : null}
