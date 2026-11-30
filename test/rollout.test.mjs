@@ -208,3 +208,13 @@ test('translate once per family: a sister colour reuses the same picture and the
   const ea = estimate(a, ['DE', 'FR'], [], null, { seen }), eb = estimate(b, ['DE', 'FR'], [], null, { seen })
   assert.equal(ea.images + eb.images, 2); assert.equal(ea.translations + eb.translations, 2)
 })
+
+test('send cards: English stores go from an approved master; other stores need the approved translation', async () => {
+  const { preApproval } = await import('../lib/pm/hq.js')
+  const m = [{ asin: 'A', status: 'approved', variants: { DE: { status: 'approved' }, FR: { status: 'draft' } } }, { asin: 'B', status: 'draft', variants: {} }]
+  assert.match(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master' }], m), /English store UK/)
+  assert.match(preApproval([{ asin: 'A', marketplace: 'DE', source: 'master' }], m), /translation are approved/)
+  assert.equal(preApproval([{ asin: 'A', marketplace: 'FR', source: 'master' }], m), null)
+  assert.equal(preApproval([{ asin: 'B', marketplace: 'UK', source: 'master' }], m), null)
+  assert.equal(preApproval([{ asin: 'A', marketplace: 'UK', source: 'hand' }], m), null)
+})
