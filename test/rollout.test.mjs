@@ -159,3 +159,14 @@ test("a child's parent link is saved as the parent's seller SKU; an ASIN is refu
   assert.throws(() => cleanListingEdit({ ...base, value: 'B0H7C1VDSM' }), /is an ASIN/)
   assert.throws(() => cleanListingEdit({ ...base, value: '' }), /seller SKU/)
 })
+
+test('a person can set a colour onto the family browse node in one store', async () => {
+  const { decideCategory } = await import('../lib/pm/categories.js')
+  let saved = null
+  const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { categories: { BE: { node: '27646519031', status: 'suggested' } } }, error: null }) }) }), update: (row) => { saved = row; return { eq: async () => ({ error: null }) } } }) }
+  const r = await decideCategory(db, { name: 'Jon' }, { asin: 'B0FN8DY3Q9', market: 'BE', op: 'set', node: '27898902031', title: 'Couverts pour enfant' })
+  assert.equal(r.categories.BE.node, '27898902031')
+  assert.equal(r.categories.BE.status, 'approved')
+  assert.equal(saved.categories.BE.by, 'Jon')
+  await assert.rejects(decideCategory(db, {}, { asin: 'B0FN8DY3Q9', market: 'BE', op: 'set', node: 'abc' }), /numeric/)
+})

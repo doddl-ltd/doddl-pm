@@ -5,6 +5,7 @@ import { productCategories, suggestCategories, decideCategory } from '../../../l
 // GET  /api/listings/categories?asin=                       each store: current browse nodes named, Amazon's ranked categories, the chosen one
 // POST { op: 'suggest', asin }                              each store's category = the one Amazon files the product under there (free)
 // POST { op: 'approve' | 'reject', asin, market }           a person's decision; an approved category is sent like any other piece
+// POST { op: 'set', asin, market, node, title? }           a person picks the node (a colour follows its family's node)
 export const config = { maxDuration: 120 }
 
 export default uiRoute({
