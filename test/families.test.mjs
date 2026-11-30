@@ -231,3 +231,10 @@ test('twin pack families: the writer is told, and a title without Twin Pack is f
   assert.ok(seoDraftProblems({ title: 'doddl bowl' }, { pack: true }).title)
   assert.equal(seoDraftProblems({ title: 'doddl bowl, Twin Pack' }, { pack: true }).title, undefined)
 })
+
+test('a colour never borrows another colour main picture', async () => {
+  const { composeImages } = await import('../lib/pm/families.js')
+  const [c] = composeImages({}, { MAIN: 'green-main', PT01: 'shared-1' }, [{ asin: 'M', colour: 'Magenta', images: {} }])
+  assert.equal(c.slots.find(s => s.slot === 'MAIN').url, null)
+  assert.equal(c.slots.find(s => s.slot === 'PT01').url, 'shared-1')
+})
