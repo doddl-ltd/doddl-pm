@@ -200,7 +200,7 @@ function FamilyPage({ code, isMobile, onBack, onOpenApproval, backLabel = 'Amazo
       </div>
       <div style={{ background: signed.Jon && (signed.Laura || signed.solo) ? B.mint : B.cream, border: `1px solid ${signed.Jon && (signed.Laura || signed.solo) ? B.teal : B.yellow}`, borderRadius: 14, padding: '12px 18px', display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
         <b style={{ fontSize: 15, color: signed.Jon && (signed.Laura || signed.solo) ? C.ok : '#8a6400' }}>{signed.Jon && (signed.Laura || signed.solo) ? `Approved by Jon, ${fmtDay(signed.Jon)}` : 'Not approved yet'}</b>
-        <span style={{ flex: '1 1 240px', fontSize: 14, color: C.muted }}>One click approves this English master and writes it to every colour. Any edit returns it to draft.</span>
+        <span style={{ flex: '1 1 240px', fontSize: 14, color: C.muted }}>{signed.Jon && (signed.Laura || signed.solo) ? 'Translations are being made for every store; each store comes to your Approvals to sign off before it goes to Amazon. Any edit returns this master to draft.' : `One click approves this English master, writes it to every colour and starts the translations of copy, pictures and A+ for every store${data.translate_estimate != null ? ` (about $${Number(data.translate_estimate).toFixed(2)})` : ''}. Each store then comes to your Approvals to sign off.`}</span>
         {!(signed.Jon && (signed.Laura || signed.solo)) ? <Btn primary onClick={() => op({ op: 'approve' })}>Approve</Btn> : <button type="button" onClick={() => op({ op: 'unapprove' })} style={editLink}>Undo approval</button>}
       </div>
       {data.target ? <CardsPanel data={data} reload={reload} /> : null}
