@@ -221,3 +221,13 @@ test('pack families borrow the single-item family keywords for search terms', as
   assert.equal(searchTermsFromKeywords(own, { title: 'Twin pack' }), '')
   assert.equal(searchTermsFromKeywords(merged, { title: 'Twin pack' }), 'weaning bowl set')
 })
+
+test('twin pack families: the writer is told, and a title without Twin Pack is flagged', async () => {
+  const { isPackFamily, buildSeoRequest, seoDraftProblems } = await import('../lib/pm/familyMaster.js')
+  assert.equal(isPackFamily('2-in-1 Bowl packs'), true)
+  assert.equal(isPackFamily('2-in-1 Bowl'), false)
+  assert.match(buildSeoRequest({ name: '2-in-1 Bowl packs' }).system, /PACK:.*Twin Pack/)
+  assert.doesNotMatch(buildSeoRequest({ name: '2-in-1 Bowl' }).system, /PACK:/)
+  assert.ok(seoDraftProblems({ title: 'doddl bowl' }, { pack: true }).title)
+  assert.equal(seoDraftProblems({ title: 'doddl bowl, Twin Pack' }, { pack: true }).title, undefined)
+})
