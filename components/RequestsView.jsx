@@ -7,7 +7,7 @@ import { apiFetch } from '../lib/supabase'
 import { C, Panel, H2, Note, Chip, Btn, fmtWhen } from './approvals/renderers/reviewKit'
 import { TYPES, ICONS, LABELS, TRACK, stepsFor, missingIn, waitingOn } from '../lib/pm/requestTypes'
 import { RequestProgress } from './requests/RequestProgress'
-import { RichDoc } from './requests/RichDoc'
+import { RichDoc, chosenDecisions } from './requests/RichDoc'
 import { nextPickup, ukTime, usualMinutes } from '../lib/pm/requestProgress'
 
 const TONE = { warn: [C.warnBg, C.warn], ok: [C.okBg, C.ok], info: [C.soft, C.indigo], grey: [C.grey, C.muted], on: [C.blueBg, C.blue] }
@@ -363,6 +363,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
   const [reply, setReply] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(null)
   useEffect(() => { setNote(''); setReply(''); setErr('') }, [r && r.id])
   if (!r) return <Panel><Note>That request is not in the list. <button type="button" onClick={back} style={{ background: 'none', border: 0, color: C.indigo, fontWeight: 800, cursor: 'pointer' }}>Back to all requests</button></Note></Panel>
   const [w, t] = waitingOn(r)
@@ -400,7 +401,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
                   <p style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 14 }}>{out ? 'The finished work' : 'The plan'}</p>
                   <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.kind === 'amazon_ads' ? 'Approving signs the strategy off. HQ then sends each campaign, ad group, set of ads, keywords and budget step to Approvals as its own card; nothing changes on Amazon until you approve each one' : r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
                 </Box>
-                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} onPick={(t) => { setReply(t); if (typeof document !== 'undefined') { const el = document.getElementById('rq-reply'); if (el) el.focus() } }} /></Box> : null}
+                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosenDecisions(r.thread)} saving={saving} onPick={async (d) => { setSaving(`${d.n}${d.k}`); setErr(''); try { await call({ id: r.id, op: 'reply', text: d.msg }) } catch (e) { setErr(e.message) } finally { setSaving(null) } }} /></Box> : null}
                 <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>Note for HQ (needed to change it or park it)</label>
                 <textarea id="rq-note" rows={2} style={{ ...field, resize: 'vertical' }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
                 <Err>{err}</Err>

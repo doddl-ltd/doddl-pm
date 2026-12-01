@@ -3,6 +3,7 @@
 // collapsible card: campaigns as cards with keyword chips, budget moves as before/after bars, tables that wrap and
 // scroll inside their card on phones, and sources in small muted text. Text only: nothing from the document is HTML.
 import { C } from '../approvals/renderers/reviewKit'
+export { chosenDecisions } from '../../lib/pm/requestDecisions'
 
 const SOURCE = /\((?=[^()]*(?:asin_performance|brand_analytics|amazon_[a-z_]+|sales_rank|targets|build |build:|warehouse-|pack|hub|snapshot|Admin ›|30d|order date))[^()]{2,260}\)/g
 
@@ -133,7 +134,7 @@ function Lines({ lines }) {
 }
 
 // "1. **Decision**" / "  - Option A: …" / "  - Recommendation: …"
-function Decisions({ lines, onPick }) {
+function Decisions({ lines, onPick, chosen = {}, saving = null }) {
   const items = []
   for (const l of lines) {
     const d = /^\d+\. \*\*(.+)\*\*$/.exec(l.trim())
@@ -150,21 +151,26 @@ function Decisions({ lines, onPick }) {
         <div key={i} style={{ background: '#fff', border: `1px solid ${C.line}`, borderRadius: 12, padding: '10px 12px', marginTop: 8 }}>
           <p style={{ margin: 0, fontWeight: 800, fontSize: 14, color: C.ink }}>{i + 1}. <Inline text={d.title} /></p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-            {d.options.map(([k, text]) => (
-              <button key={k} type="button" onClick={() => onPick && onPick(`Decision ${i + 1}: option ${k} (${text})`)} style={{ textAlign: 'left', background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, padding: '8px 10px', font: 'inherit', fontSize: 13, color: C.ink, cursor: onPick ? 'pointer' : 'default', minHeight: 36 }}>
-                <strong style={{ color: C.indigo }}>{k}</strong> · <Inline text={text} />
-              </button>
-            ))}
+            {d.options.map(([k, text]) => {
+              const on = chosen[i + 1] === k
+              const busyHere = saving === `${i + 1}${k}`
+              return (
+                <button key={k} type="button" aria-pressed={on} disabled={!onPick || !!saving} onClick={() => onPick && !on && onPick({ n: i + 1, k, text, msg: `Decision ${i + 1}: option ${k} (${text})` })} style={{ textAlign: 'left', background: on ? C.indigo : C.bg, border: `${on ? 2 : 1}px solid ${on ? C.indigo : C.line}`, borderRadius: 10, padding: '8px 10px', font: 'inherit', fontSize: 13, color: on ? '#fff' : C.ink, cursor: onPick && !on ? 'pointer' : 'default', minHeight: 36, opacity: saving && !busyHere ? 0.7 : 1 }}>
+                  <strong style={{ color: on ? '#fff' : C.indigo }}>{on ? '✓ ' : ''}{k}</strong> · <Inline text={text} />
+                  {on ? <span style={{ fontWeight: 800, marginLeft: 6 }}>· Chosen, saved</span> : busyHere ? <span style={{ fontWeight: 800, marginLeft: 6 }}>· Saving…</span> : null}
+                </button>
+              )
+            })}
           </div>
           {d.rec ? <p style={{ margin: '8px 0 0', fontSize: 13, color: C.ok, fontWeight: 700 }}>HQ recommends: <span style={{ fontWeight: 600, color: C.body }}><Inline text={d.rec} /></span></p> : null}
         </div>
       ))}
-      {onPick ? <p style={{ margin: '8px 0 0', fontSize: 12.5, color: C.muted }}>Pick an option to put it in your reply below, then send it (or approve the strategy as it stands).</p> : null}
+      {onPick ? <p style={{ margin: '8px 0 0', fontSize: 12.5, color: C.muted, fontWeight: 700 }}>{Object.keys(chosen).filter(n => n <= items.length).length} of {items.length} decided. Tap an option to choose it; it saves straight away and HQ sees it. Tap another to change your mind.</p> : null}
     </div>
   )
 }
 
-export function RichDoc({ text, onPick }) {
+export function RichDoc({ text, onPick, chosen, saving }) {
   const doc = parse(text)
   const t = tiles(doc)
   return (
@@ -190,7 +196,7 @@ export function RichDoc({ text, onPick }) {
         const open = !/^(Data gaps|Guardrails)/.test(s.title)
         return (
           <Section key={i} title={s.title} open={open} tone={tone}>
-            {/^Decisions needed/.test(s.title) ? <Decisions lines={s.lines} onPick={onPick} /> : <Lines lines={s.lines} />}
+            {/^Decisions needed/.test(s.title) ? <Decisions lines={s.lines} onPick={onPick} chosen={chosen} saving={saving} /> : <Lines lines={s.lines} />}
           </Section>
         )
       })}
@@ -199,3 +205,4 @@ export function RichDoc({ text, onPick }) {
 }
 // Decisions and the answers to your notes first; the rest in the document's order.
 const rank = (title) => (/^Your requirements/.test(title) ? 0 : /^Decisions needed/.test(title) ? 1 : /^Needs building/.test(title) ? 2 : /^Your notes/.test(title) ? 3 : 4)
+
