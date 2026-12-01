@@ -407,15 +407,17 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
                 {ads && out ? <div style={{ marginTop: 16 }}><AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></div> : null}
                 {!ads && out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></Box> : null}
                 <div style={ads ? { position: 'sticky', bottom: 0, zIndex: 5, background: '#fff', borderTop: `2px solid ${C.indigo}`, margin: '16px -20px -18px', padding: '10px 20px 14px', boxShadow: '0 -6px 18px rgba(25,14,62,.08)' } : {}}>
-                <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: ads ? '0 0 6px' : '14px 0 6px' }}>{ads ? 'Sign off the strategy, or send it back with a note' : 'Note for HQ (needed to change it or park it)'}</label>
-                <textarea id="rq-note" rows={2} style={{ ...field, resize: 'vertical' }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
-                <Err>{err}</Err>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                <label htmlFor="rq-note" style={ads ? { position: 'absolute', left: -9999 } : { display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>{ads ? 'Sign off the strategy, or send it back with a note' : 'Note for HQ (needed to change it or park it)'}</label>
+                <div style={ads ? { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } : {}}>
+                <textarea id="rq-note" rows={ads ? 1 : 2} placeholder={ads ? 'Note for HQ (needed to send back or park)' : undefined} style={{ ...field, resize: 'vertical', ...(ads ? { flex: '1 1 320px', minHeight: 40, width: 'auto' } : {}) }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
+                {ads ? null : <Err>{err}</Err>}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: ads ? 0 : 10 }}>
                   <Btn primary disabled={busy} onClick={() => run({ id: r.id, op: 'approve' }, () => setNote(''))}>{out ? (r.mode === 'on' ? 'Approve and start running' : 'Approve and go live') : 'Approve plan'}</Btn>
                   <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'change', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>{out ? 'Send back' : 'Change it'}</Btn>
                   <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'park', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>Not now</Btn>
-                  {ads ? <span style={{ alignSelf: 'center', fontSize: 12.5, color: C.muted }}>Signing off sends nothing to Amazon: each campaign, keyword set and switch-off then comes to Approvals as its own card.</span> : null}
                 </div>
+                </div>
+                {ads ? <><Err>{err}</Err><p style={{ margin: '6px 0 0', fontSize: 12, color: C.muted }}>Signing off sends nothing to Amazon: each campaign, keyword set and switch-off then comes to Approvals as its own card.</p></> : null}
                 </div>
               </>
             ) : (
