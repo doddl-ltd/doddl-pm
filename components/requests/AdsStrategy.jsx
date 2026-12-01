@@ -13,6 +13,7 @@ const h3 = { margin: 0, fontSize: 16, fontWeight: 800, color: C.ink }
 const th = { textAlign: 'left', fontSize: 11.5, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: C.muted, padding: '8px 10px', borderBottom: `1px solid ${C.line}`, whiteSpace: 'nowrap', background: C.bg }
 const td = { padding: '9px 10px', borderBottom: `1px solid ${C.line2}`, fontSize: 13.5, color: C.ink, verticalAlign: 'top' }
 const MATCH = { exact: [C.indigo, '#fff'], phrase: [C.soft, C.indigo], broad: [C.blueBg, C.blue], auto: [C.warnBg, C.warn], target: [C.plumBg, C.plum] }
+const TYPE = { SP: 'Sponsored Products', SB: 'Sponsored Brands', SBV: 'Sponsored Brands video', SD: 'Sponsored Display' }
 const PAL = [C.indigo, C.plum, C.blue, C.ok, C.warn, C.muted]
 
 function Pill({ children, bg = C.soft, fg = C.indigo, title }) {
@@ -138,7 +139,7 @@ function Campaigns({ list }) {
               const isOpen = open === i
               return [
                 <tr key={c.name} onClick={() => setOpen(isOpen ? null : i)} style={{ cursor: 'pointer', background: isOpen ? C.soft : '#fff' }}>
-                  <td style={{ ...td, fontWeight: 800 }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: PAL[i % PAL.length], marginRight: 6 }} />{short(c.name)}</td>
+                  <td style={{ ...td, fontWeight: 800 }}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: PAL[i % PAL.length], marginRight: 6 }} />{short(c.name)}{c.type && c.type !== 'SP' ? <> <Pill bg={C.plumBg} fg={C.plum}>{TYPE[c.type] || c.type}</Pill></> : null}</td>
                   <td style={td}><Match m={c.match.split(' + ')[0] || 'auto'} />{c.match.includes('+') ? <> <Match m={c.match.split(' + ')[1]} /></> : null}</td>
                   <td style={{ ...td, fontWeight: 800 }}>{money(c.budget)}</td>
                   <td style={{ ...td, color: C.muted }}>{c.bidding || '–'}{c.tos ? ` · top of search +${c.tos}%` : ''}</td>
@@ -150,7 +151,14 @@ function Campaigns({ list }) {
                 </tr>,
                 isOpen ? (
                   <tr key={`${c.name}-d`}><td colSpan={9} style={{ padding: '6px 10px 16px', background: C.bg, borderBottom: `1px solid ${C.line}` }}>
-                    <p style={{ margin: '6px 0 10px', fontSize: 12.5, color: C.muted }}>{c.name} · {c.targeting} · starts {String(c.state || '').toLowerCase() || '–'}</p>
+                    <p style={{ margin: '6px 0 10px', fontSize: 12.5, color: C.muted }}>{c.name} · {TYPE[c.type] || 'Sponsored Products'} · {c.targeting} · starts {String(c.state || '').toLowerCase() || '–'}{c.tos ? ` · top of search +${c.tos}%` : ''}</p>
+                    {c.creative ? (
+                      <div style={{ background: '#fff', border: `1px solid ${C.line}`, borderRadius: 12, padding: '10px 14px', marginBottom: 12 }}>
+                        <p style={{ ...label, fontSize: 11 }}>Creative</p>
+                        <p style={{ margin: '4px 0 0', fontSize: 14 }}>{c.creative.headline ? <><strong>Headline:</strong> {c.creative.headline} </> : null}{c.creative.brand_name ? <> · <strong>Brand:</strong> {c.creative.brand_name}</> : null}</p>
+                        <p style={{ margin: '2px 0 0', fontSize: 12.5, color: C.muted }}>{c.creative.video_asset_id ? `Video asset ${c.creative.video_asset_id}` : ''}{c.creative.logo_asset_id ? ` · logo ${c.creative.logo_asset_id}` : ''}{c.creative.landing_page ? ` · lands on ${typeof c.creative.landing_page === 'string' ? c.creative.landing_page : JSON.stringify(c.creative.landing_page)}` : ''}</p>
+                      </div>
+                    ) : null}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12 }}>
                       {c.groups.map((g) => (
                         <div key={g.name} style={{ background: '#fff', border: `1px solid ${C.line}`, borderRadius: 12, padding: '12px 14px', minWidth: 0 }}>

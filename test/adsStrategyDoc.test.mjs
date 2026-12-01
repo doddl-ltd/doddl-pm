@@ -49,3 +49,13 @@ test('ads strategy markdown becomes campaigns, decisions, switch-offs and budget
   assert.deepEqual(p.budget, { now: 184, after: 325, freed: 10, newBuild: 115 })
   assert.match(p.pace, /^3 step/)
 })
+
+test('structured output.data wins over the text', () => {
+  const p = parseAdsStrategy(DOC, { version: 1, headline: 'Short headline.', campaigns: [{ name: 'SB Video', type: 'SBV', targeting: 'manual', daily_budget: 40, bidding: 'AUTO_FOR_SALES', placement_tos_pct: 50, creative: { headline: 'Self-feeding made easy', video_asset_id: 'v1' }, ad_groups: [{ name: 'G', default_bid: 1, asins: ['B0779CZ9FD'], keywords: [{ text: 'toddler fork', match: 'EXACT', bid: 1.2 }], negatives: [{ text: 'baby', match: 'NEGATIVE_PHRASE' }] }] }], decisions: [{ n: 1, title: 'TACOS target', options: [{ key: 'A', text: '15%' }, { key: 'B', text: '12%' }], recommendation: 'B', why: 'x' }], turned_off: [{ id: 1, name: 'Old', daily_budget: 10, asins: ['B1'] }] })
+  assert.equal(p.headline, 'Short headline.')
+  assert.deepEqual([p.campaigns[0].type, p.campaigns[0].tos, p.campaigns[0].match, p.campaigns[0].creative.headline], ['SBV', 50, 'exact', 'Self-feeding made easy'])
+  assert.equal(p.campaigns[0].groups[0].negatives[0].match, 'phrase')
+  assert.equal(p.decisions[0].recKey, 'B')
+  assert.deepEqual(p.turnedOff[0], { name: 'Old', id: '1', budget: 10, asins: 'B1' })
+  assert.equal(p.budget.newBuild, 40)
+})

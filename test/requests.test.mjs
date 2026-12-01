@@ -117,7 +117,7 @@ test('HQ can hand back the full document behind a summary', async () => {
   assert.equal(row.output.doc, '# Strategy\n- one')
 })
 
-test('HQ may revise its own output while it waits for approval (a corrected strategy), never once approved', async () => {
+test('HQ may revise its own output while it waits for approval (a corrected strategy), and an ads strategy after a decision', async () => {
   const db = fakeDb()
   let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
   r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
@@ -128,8 +128,20 @@ test('HQ may revise its own output while it waits for approval (a corrected stra
   assert.equal(row.output.summary, 'v2')
   assert.equal(row.log.at(-1).text, 'Revised by HQ: ready for review')
   await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
-  const after = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v3' } }] })
-  assert.match(after.results[0].skipped, /not in_progress or output_approval/)
+  assert.equal(db.rows.find((x) => x.id === r.id).stage, 'running')
+  const after = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v3', data: { version: 1, campaigns: [{ name: 'X', daily_budget: 70 }] } } }] })
+  assert.equal(after.results[0].stage, 'output_approval')
+  const row3 = db.rows.find((x) => x.id === r.id)
+  assert.equal(row3.log.at(-1).text, 'Revised by HQ after your decision: ready for review')
+  assert.deepEqual(row3.output.data, { version: 1, campaigns: [{ name: 'X', daily_budget: 70 }] })
+})
+
+test('output.data must be a JSON object under 200 KB', async () => {
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  await assert.rejects(updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 's', data: [1, 2] } }] }), /must be an object/)
+  await assert.rejects(updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 's', data: { big: 'x'.repeat(200001) } } }] }), /too large/)
 })
 
 test('HQ reopens a parked request only with a note saying at whose request, back to being made', async () => {
