@@ -186,7 +186,7 @@ export function RichDoc({ text, onPick }) {
         {doc.intro.length ? <p style={{ margin: '10px 0 0', fontSize: 11.5, color: C.faint, lineHeight: 1.45 }}><Inline text={doc.intro.join(' ')} /></p> : null}
       </div>
       {[...doc.sections].sort((a, b) => rank(a.title) - rank(b.title)).map((s, i) => {
-        const tone = /^Decisions needed/.test(s.title) ? 'warn' : /^Your notes/.test(s.title) ? 'blue' : null
+        const tone = /^Decisions needed/.test(s.title) ? 'warn' : /^(Your notes|Your requirements)/.test(s.title) ? 'blue' : /^Needs building/.test(s.title) ? 'warn' : null
         const open = !/^(Data gaps|Guardrails)/.test(s.title)
         return (
           <Section key={i} title={s.title} open={open} tone={tone}>
@@ -198,4 +198,4 @@ export function RichDoc({ text, onPick }) {
   )
 }
 // Decisions and the answers to your notes first; the rest in the document's order.
-const rank = (title) => (/^Decisions needed/.test(title) ? 0 : /^Your notes/.test(title) ? 1 : 2)
+const rank = (title) => (/^Your requirements/.test(title) ? 0 : /^Decisions needed/.test(title) ? 1 : /^Needs building/.test(title) ? 2 : /^Your notes/.test(title) ? 3 : 4)
