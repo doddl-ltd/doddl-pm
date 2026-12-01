@@ -131,3 +131,14 @@ test('HQ may revise its own output while it waits for approval (a corrected stra
   const after = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v3' } }] })
   assert.match(after.results[0].skipped, /not in_progress or output_approval/)
 })
+
+test('HQ reopens a parked request only with a note saying at whose request, back to being made', async () => {
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v1' } }] })
+  await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'park', note: 'Baby terms still included' })
+  await assert.rejects(updateFromHq(db, { updates: [{ id: r.id, op: 'reopen', text: 'x' }] }), /at whose request/)
+  const res = await updateFromHq(db, { updates: [{ id: r.id, op: 'reopen', text: 'Reopened at Jon\'s request ("Yes, re-run it"): HQ re-runs the strategy now.' }] })
+  assert.equal(res.results[0].stage, 'in_progress')
+})
