@@ -2,12 +2,13 @@
 // Tabs: New request · All requests · Standing work · Waiting on me; one request opens with its stage track, plan or
 // finished work to decide on, the question thread, details, who approves and history.
 // Mockup Jon signed off 2026-11-13: https://claude.ai/artifact/TiwHcEZ7MxAtdwvxV1apJy
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../lib/supabase'
 import { C, Panel, H2, Note, Chip, Btn, fmtWhen } from './approvals/renderers/reviewKit'
 import { TYPES, ICONS, LABELS, TRACK, stepsFor, missingIn, waitingOn } from '../lib/pm/requestTypes'
 import { RequestProgress } from './requests/RequestProgress'
-import { RichDoc, chosenDecisions } from './requests/RichDoc'
+import { RichDoc } from './requests/RichDoc'
+import { chosenDecisions, revisionAt, outputVersion } from '../lib/pm/requestDecisions'
 import AdsStrategy from './requests/AdsStrategy'
 import { nextPickup, ukTime, usualMinutes } from '../lib/pm/requestProgress'
 
@@ -82,11 +83,15 @@ export default function RequestsView({ user, isMobile, tab: shellTab, setTab: sh
     window.history.replaceState(window.history.state, '', u.toString())
   }
   useEffect(() => { if (sel && tab !== 'detail') setTab('detail') }, [])
+  const prevTab = useRef(tab)
+  useEffect(() => { if (prevTab.current === 'detail' && tab !== 'detail' && sel) setSel(null); prevTab.current = tab }, [tab])
+  const loadSeq = useRef(0)
   const load = async () => {
+    const mine = ++loadSeq.current
     const r = await apiFetch('/api/requests')
     const j = await r.json().catch(() => ({}))
     if (!r.ok) throw new Error(j.error || `Could not load requests (${r.status})`)
-    setList(j.requests || [])
+    if (mine === loadSeq.current) setList(j.requests || []) // an older, slower load never overwrites a newer one
   }
   useEffect(() => { load().catch(e => setError(e.message)) }, [])
   // While the screen is open, refresh every 30 s so progress, ETAs and "Waiting on me" stay current.
@@ -374,14 +379,26 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(null)
-  useEffect(() => { setNote(''); setReply(''); setErr('') }, [r && r.id])
+  const [confirmDel, setConfirmDel] = useState(false)
+  const barSpot = useRef(null)
+  const [barBox, setBarBox] = useState({ left: 0, width: '100%' })
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const measure = () => { const el = barSpot.current && barSpot.current.parentElement; if (el) { const b = el.getBoundingClientRect(); setBarBox({ left: Math.max(0, b.left), width: b.width }) } }
+    measure()
+    window.addEventListener('resize', measure)
+    const t = setInterval(measure, 1000)
+    return () => { window.removeEventListener('resize', measure); clearInterval(t) }
+  }, [r && r.id])
+  useEffect(() => { setNote(''); setReply(''); setErr(''); setConfirmDel(false) }, [r && r.id])
   if (!r) return <Panel><Note>That request is not in the list. <button type="button" onClick={back} style={{ background: 'none', border: 0, color: C.indigo, fontWeight: 800, cursor: 'pointer' }}>Back to all requests</button></Note></Panel>
   const [w, t] = waitingOn(r)
   const [bg, fg] = tone(t)
   const deciding = isWaiting(r)
   const out = r.stage === 'output_approval'
   const ads = r.kind === 'amazon_ads' && !!(r.output && r.output.doc)
-  const pick = async (d) => { setSaving(`${d.n}${d.k}`); setErr(''); try { await call({ id: r.id, op: 'reply', text: d.msg }) } catch (e) { setErr(e.message) } finally { setSaving(null) } }
+  const pick = async (d) => { if (busy || saving) return; setSaving(`${d.n}${d.k}`); setBusy(true); setErr(''); try { await call({ id: r.id, op: 'reply', text: d.msg }) } catch (e) { setErr(e.message) } finally { setSaving(null); setBusy(false) } }
+  const chosen = chosenDecisions(r.thread, revisionAt(r))
   const run = async (body, after) => { setBusy(true); setErr(''); try { await call(body); after && after() } catch (e) { setErr(e.message) } finally { setBusy(false) } }
   const parent = r.parent_id ? reqs.find(x => x.id === r.parent_id) : null
   const status = {
@@ -413,17 +430,18 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
                   <p style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 14 }}>{out ? 'The finished work' : 'The plan'}</p>
                   <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.kind === 'amazon_ads' ? 'Approving signs the strategy off. HQ then sends each campaign, ad group, set of ads, keywords and budget step to Approvals as its own card; nothing changes on Amazon until you approve each one' : r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
                 </Box>}
-                {ads && out ? <div style={{ marginTop: 16 }}><AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></div> : null}
-                {!ads && out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></Box> : null}
-                <div style={ads ? { position: 'sticky', bottom: 0, zIndex: 5, background: '#fff', borderTop: `2px solid ${C.indigo}`, margin: '16px -20px -18px', padding: '10px 20px 14px', boxShadow: '0 -6px 18px rgba(25,14,62,.08)' } : {}}>
+                {ads && out ? <div style={{ marginTop: 16 }}><AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosen} saving={saving} busy={busy} onPick={pick} /></div> : null}
+                {!ads && out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosen} saving={saving} onPick={pick} /></Box> : null}
+                {ads ? <div aria-hidden="true" style={{ height: 130 }} /> : null}
+                <div ref={barSpot} style={ads ? { position: 'fixed', bottom: 0, left: barBox.left, width: barBox.width, zIndex: 30, background: '#fff', borderTop: `2px solid ${C.indigo}`, padding: '10px 20px 14px', boxShadow: '0 -6px 18px rgba(25,14,62,.12)', boxSizing: 'border-box' } : {}}>
                 <label htmlFor="rq-note" style={ads ? { position: 'absolute', left: -9999 } : { display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>{ads ? 'Sign off the strategy, or send it back with a note' : 'Note for HQ (needed to change it or park it)'}</label>
                 <div style={ads ? { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } : {}}>
                 <textarea id="rq-note" rows={ads ? 1 : 2} placeholder={ads ? 'Note for HQ (needed to send back or park)' : undefined} style={{ ...field, resize: 'vertical', ...(ads ? { flex: '1 1 320px', minHeight: 40, width: 'auto' } : {}) }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
                 {ads ? null : <Err>{err}</Err>}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: ads ? 0 : 10 }}>
-                  <Btn primary disabled={busy} onClick={() => run({ id: r.id, op: 'approve' }, () => setNote(''))}>{out ? (r.mode === 'on' ? 'Approve and start running' : 'Approve and go live') : 'Approve plan'}</Btn>
-                  <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'change', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>{out ? 'Send back' : 'Change it'}</Btn>
-                  <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'park', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>Not now</Btn>
+                  <Btn primary disabled={busy || !!saving} onClick={() => run({ id: r.id, op: 'approve', ...(out ? { version: outputVersion(r.output) } : {}) }, () => setNote(''))}>{out ? (r.mode === 'on' ? 'Approve and start running' : 'Approve and go live') : 'Approve plan'}</Btn>
+                  <Btn disabled={busy || !!saving} onClick={() => (note.trim() ? run({ id: r.id, op: 'change', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>{out ? 'Send back' : 'Change it'}</Btn>
+                  <Btn disabled={busy || !!saving} onClick={() => (note.trim() ? run({ id: r.id, op: 'park', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>Not now</Btn>
                 </div>
                 </div>
                 {ads ? <><Err>{err}</Err><p style={{ margin: '6px 0 0', fontSize: 12, color: C.muted }}>Signing off sends nothing to Amazon: each campaign, keyword set and switch-off then comes to Approvals as its own card.</p></> : null}
@@ -445,7 +463,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
             <Panel>
               <details>
                 <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? (['running', 'closed'].includes(r.stage) ? 'The signed strategy' : 'The latest strategy (not signed off)') : 'The finished work'}</summary>
-                <div style={{ marginTop: 10 }}>{ads ? <AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosenDecisions(r.thread)} /> : <RichDoc text={r.output.doc} />}</div>
+                <div style={{ marginTop: 10 }}>{ads ? <AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosen} /> : <RichDoc text={r.output.doc} />}</div>
               </details>
             </Panel>
           ) : null}
@@ -466,7 +484,20 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
         </div>
         <div style={ads ? { flex: '1 1 100%', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18, alignItems: 'start' } : { flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <Panel>
-            <H2>Details</H2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+              <H2>Details</H2>
+              {!confirmDel ? <button type="button" onClick={() => setConfirmDel(true)} style={{ background: 'none', border: 0, color: C.bad, fontWeight: 800, fontSize: 13, cursor: 'pointer', padding: 0 }}>Delete request</button> : null}
+            </div>
+            {confirmDel ? (
+              <div style={{ background: C.badBg, borderRadius: 10, padding: '10px 12px', marginBottom: 10 }}>
+                <p style={{ margin: 0, fontSize: 13.5, color: C.bad, fontWeight: 800 }}>Delete this request?</p>
+                <p style={{ margin: '4px 0 8px', fontSize: 12.5, color: C.body }}>HQ stops work on it and it leaves every list, so you can start again. Nothing in Amazon changes. Its history is kept.</p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Btn disabled={busy} onClick={() => run({ id: r.id, op: 'delete' }, () => { setConfirmDel(false); back() })} style={{ background: C.bad, color: '#fff', borderColor: C.bad }}>Yes, delete it</Btn>
+                  <Btn disabled={busy} onClick={() => setConfirmDel(false)}>Cancel</Btn>
+                </div>
+              </div>
+            ) : null}
             <Rows rows={[['Kind', r.mode === 'on' ? 'Ongoing' : 'One-off'], ['Asked by', r.asked_by], ['Asked', fmtWhen(r.created_at)], ['Agent', r.agent || TYPES[r.kind].agent], ...(r.mode === 'on' ? [['Owner', r.owner || 'Not set'], ['Runs', r.cadence || 'Not set'], ['Review every', r.review_every || 'Not set']] : []), ...Object.entries(f).filter(([k, x]) => x && !['q', 'owner', 'cad', 'review'].includes(k)).map(([k, x]) => [LABELS[k] || k, x])]} />
           </Panel>
           <Panel>

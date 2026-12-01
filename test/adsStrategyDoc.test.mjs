@@ -59,3 +59,21 @@ test('structured output.data wins over the text', () => {
   assert.deepEqual(p.turnedOff[0], { name: 'Old', id: '1', budget: 10, asins: 'B1' })
   assert.equal(p.budget.newBuild, 40)
 })
+
+test('a UK strategy in pounds parses, stock is the lowest cover, a named recommendation is marked', () => {
+  const uk = DOC.replace(/\$/g, '£').replace('Recommendation: Set 15%', 'Recommendation: option B').replace('Build five', 'Cover 60 days for one product and 5 days cover for another. Build five')
+  const p = parseAdsStrategy(uk)
+  assert.equal(p.currency, 'GBP')
+  assert.equal(p.campaigns[0].budget, 70)
+  assert.equal(p.campaigns[0].groups[0].keywords[0].bid, 1.1)
+  assert.equal(p.budget.now, 184)
+  assert.equal(p.decisions[0].recKey, 'B')
+  assert.equal(p.cover, 5)
+})
+
+test('structured data: country, currency, stock range, TACOS target, readable needs-building and audiences', () => {
+  const p = parseAdsStrategy(DOC, { campaigns: [{ name: 'SD', type: 'SD', targeting: 'manual', ad_groups: [{ name: 'g', targets: [{ audience: 'views_remarketing', lookback_days: 30, bid: 0.5 }] }] }], country: 'UK', currency: 'GBP', market: { tacos_target: 0.12, tacos_30d: 0.209 }, products: [{ days_cover: 60 }, { days_cover: 5 }], needs_building: [{ what: 'Video', why: 'no asset', unblocked_by: 'brand voice sign-off', when: 'phase 2' }] })
+  assert.deepEqual([p.market, p.currency, p.cover, p.coverMax, p.tacosTarget, p.tacos], ['UK', 'GBP', 5, 60, '12%', '20.9%'])
+  assert.equal(p.needsBuilding[0], 'Video: no asset (needs brand voice sign-off), phase 2')
+  assert.equal(p.campaigns[0].groups[0].targets[0].text, 'views remarketing, last 30 days')
+})

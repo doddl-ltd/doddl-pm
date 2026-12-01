@@ -6,7 +6,10 @@ import { useState } from 'react'
 import { C } from '../approvals/renderers/reviewKit'
 import { parseAdsStrategy } from '../../lib/pm/adsStrategyDoc'
 
-const money = (n) => (n == null ? '–' : `$${Math.round(n).toLocaleString('en-GB')}`)
+const SYM = { USD: '$', GBP: '£', EUR: '€' }
+let CUR = '$'
+const money = (n) => (n == null ? '–' : `${CUR}${Math.round(n).toLocaleString('en-GB')}`)
+const bidf = (n) => (n == null ? '–' : `${CUR}${Number(n).toFixed(2)}`)
 const card = { background: '#fff', border: `1px solid ${C.line}`, borderRadius: 14, padding: '16px 18px', minWidth: 0 }
 const label = { margin: 0, fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: C.muted }
 const h3 = { margin: 0, fontSize: 16, fontWeight: 800, color: C.ink }
@@ -65,8 +68,8 @@ function Tiles({ p }) {
     ['Freed from old ads', p.budget.freed ? `${money(p.budget.freed)}/day` : '–', `${p.turnedOff.length} campaigns off`],
     ['Build', `${p.campaigns.length} campaigns`, `${p.campaigns.reduce((n, c) => n + c.keywordCount, 0)} keywords · ${p.campaigns.reduce((n, c) => n + c.groups.length, 0)} ad groups`],
     ['Goal', p.goal ? `${p.goal.multiple}× ${p.goal.what}` : '–', p.goal ? `by ${p.goal.by} · from ${p.goal.baseline}` : ''],
-    ['TACOS now', p.tacos || '–', 'cap 15% · no US target set'],
-    ['Stock', p.cover != null ? `${p.cover} days` : '–', '14 needed to add spend'],
+    ['TACOS now', p.tacos || '–', p.tacosTarget ? `target ${p.tacosTarget}` : `no ${p.market ? `${p.market} ` : ''}target set yet`],
+    ['Stock (lowest)', p.cover != null ? `${p.cover} days` : '–', p.coverMax != null && p.coverMax !== p.cover ? `up to ${p.coverMax} days · 14 needed to add spend` : '14 needed to add spend'],
     ['Best-seller rank', p.rank ? `#${p.rank.now}` : '–', p.rank ? `was #${p.rank.then} a month ago` : ''],
   ]
   return (
@@ -82,7 +85,7 @@ function Tiles({ p }) {
   )
 }
 
-function Decisions({ items, chosen = {}, saving, onPick }) {
+function Decisions({ items, chosen = {}, saving, busy, onPick }) {
   const done = items.filter((_, i) => chosen[i + 1]).length
   return (
     <section style={{ ...card, borderLeft: `5px solid ${C.warn}` }}>
@@ -102,7 +105,7 @@ function Decisions({ items, chosen = {}, saving, onPick }) {
                   const rec = d.recKey === o.key
                   const busy = saving === `${n}${o.key}`
                   return (
-                    <button key={o.key} type="button" aria-pressed={on} disabled={!onPick || !!saving} onClick={() => onPick && !on && onPick({ n, k: o.key, text: o.text, msg: `Decision ${n}: option ${o.key} (${o.text})` })}
+                    <button key={o.key} type="button" aria-pressed={on} disabled={!onPick || !!saving || !!busy} onClick={() => onPick && !on && onPick({ n, k: o.key, text: o.text, msg: `Decision ${n}: option ${o.key} (${o.text})` })}
                       style={{ textAlign: 'left', maxWidth: 380, background: on ? C.indigo : '#fff', color: on ? '#fff' : C.ink, border: `${on || rec ? 2 : 1}px solid ${on ? C.indigo : rec ? C.ok : C.line}`, borderRadius: 10, padding: '7px 10px', font: 'inherit', fontSize: 13, cursor: onPick && !on ? 'pointer' : 'default', minHeight: 36, opacity: saving && !busy ? 0.6 : 1 }}>
                       <strong style={{ color: on ? '#fff' : C.indigo }}>{on ? '✓ ' : ''}{o.key}</strong> {o.text}
                       {rec && !on ? <span style={{ display: 'block', fontSize: 11, fontWeight: 800, color: C.ok, marginTop: 2 }}>HQ recommends</span> : null}
@@ -163,11 +166,11 @@ function Campaigns({ list }) {
                       {c.groups.map((g) => (
                         <div key={g.name} style={{ background: '#fff', border: `1px solid ${C.line}`, borderRadius: 12, padding: '12px 14px', minWidth: 0 }}>
                           <p style={{ margin: 0, fontWeight: 800, fontSize: 14 }}>{g.name}</p>
-                          <p style={{ margin: '2px 0 8px', fontSize: 12.5, color: C.muted }}>Default bid {g.bid != null ? `$${g.bid.toFixed(2)}` : '–'} · advertises {g.asins || '–'}</p>
+                          <p style={{ margin: '2px 0 8px', fontSize: 12.5, color: C.muted }}>Default bid {bidf(g.bid)} · advertises {g.asins || '–'}</p>
                           {g.keywords.length ? (
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                               <thead><tr><th style={{ ...th, background: 'none' }}>Keyword</th><th style={{ ...th, background: 'none' }}>Match</th><th style={{ ...th, background: 'none', textAlign: 'right' }}>Bid</th></tr></thead>
-                              <tbody>{g.keywords.map((k) => <tr key={k.text + k.match}><td style={{ ...td, padding: '6px 10px' }}>{k.text}</td><td style={{ ...td, padding: '6px 10px' }}><Match m={k.match} /></td><td style={{ ...td, padding: '6px 10px', textAlign: 'right', fontWeight: 800 }}>{k.bid != null ? `$${k.bid.toFixed(2)}` : '–'}</td></tr>)}</tbody>
+                              <tbody>{g.keywords.map((k) => <tr key={k.text + k.match}><td style={{ ...td, padding: '6px 10px' }}>{k.text}</td><td style={{ ...td, padding: '6px 10px' }}><Match m={k.match} /></td><td style={{ ...td, padding: '6px 10px', textAlign: 'right', fontWeight: 800 }}>{bidf(k.bid)}</td></tr>)}</tbody>
                             </table>
                           ) : <p style={{ margin: 0, fontSize: 13, color: C.muted }}>{c.targeting === 'Auto' ? 'Automatic targeting: Amazon finds the searches; negatives below keep it off other terms.' : 'No keywords.'}</p>}
                           {g.targets.length ? <p style={{ margin: '8px 0 0', fontSize: 12.5 }}><strong>Product targets:</strong> {g.targets.map((t) => t.text).join(', ')}</p> : null}
@@ -215,8 +218,9 @@ function Share({ t }) {
   )
 }
 
-export default function AdsStrategy({ doc, data, chosen, saving, onPick }) {
+export default function AdsStrategy({ doc, data, chosen, saving, busy, onPick }) {
   const p = parseAdsStrategy(doc, data)
+  CUR = SYM[p.currency] || '$'
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
       <style>{'@media (max-width: 760px){.ads-dec{grid-template-columns:1fr!important}}'}</style>
@@ -225,7 +229,7 @@ export default function AdsStrategy({ doc, data, chosen, saving, onPick }) {
         <p style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800, lineHeight: 1.35, color: C.ink }}>{p.headline}</p>
       </section>
       <Tiles p={p} />
-      {p.decisions.length ? <Decisions items={p.decisions} chosen={chosen} saving={saving} onPick={onPick} /> : null}
+      {p.decisions.length ? <Decisions items={p.decisions} chosen={chosen} saving={saving} busy={busy} onPick={onPick} /> : null}
       {p.campaigns.length ? <Campaigns list={p.campaigns} /> : null}
       <TurnedOff list={p.turnedOff} freed={p.budget.freed} />
       {p.pace ? <section style={{ ...card, padding: '12px 18px' }}><p style={label}>Pace after launch</p><p style={{ margin: '4px 0 0', fontSize: 14 }}>{p.pace}</p></section> : null}

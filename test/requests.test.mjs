@@ -46,16 +46,16 @@ function fakeDb() {
   const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
   return { rows, from() {
     const q = { f: {}, patch: null, ins: null }
-    const match = (r) => Object.entries(q.f).every(([k, v]) => r[k] === v)
+    const match = (r) => Object.entries(q.f).every(([k, v]) => (r[k] ?? null) === v)
     const api = {
-      select() { return api }, eq(k, v) { q.f[k] = v; return api }, order() { return api }, limit() { return api },
+      select() { return api }, eq(k, v) { q.f[k] = v; return api }, is(k, v) { q.f[k] = v; return api }, order() { return api }, limit() { return api },
       insert(r) { q.ins = r; return api }, update(p) { q.patch = p; return api },
       async maybeSingle() { return { data: rows.find(match) || null } },
       async single() {
         if (q.ins) { const r = { id: id(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), paused: false, ...q.ins }; rows.push(r); return { data: r } }
         const r = rows.find(match); Object.assign(r, q.patch); return { data: r }
       },
-      then(res) { res({ data: rows.filter(match) }) },
+      then(res) { const m = rows.filter(match); if (q.patch) for (const r of m) Object.assign(r, q.patch); res({ data: m }) },
     }
     return api
   } }
@@ -153,4 +153,36 @@ test('HQ reopens a parked request only with a note saying at whose request, back
   await assert.rejects(updateFromHq(db, { updates: [{ id: r.id, op: 'reopen', text: 'x' }] }), /at whose request/)
   const res = await updateFromHq(db, { updates: [{ id: r.id, op: 'reopen', text: 'Reopened at Jon\'s request ("Yes, re-run it"): HQ re-runs the strategy now.' }] })
   assert.equal(res.results[0].stage, 'in_progress')
+})
+
+test('approve signs off only the version on screen; a revision in between asks for a re-check', async () => {
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v1', data: { hash: 'aaa' } } }] })
+  await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v2', data: { hash: 'bbb' } } }] })
+  await assert.rejects(actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve', version: 'aaa' }), /revised this while you were reading/)
+  const ok = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve', version: 'bbb' })
+  assert.equal(ok.stage, 'running')
+  assert.equal(ok.signed_output.data.hash, 'bbb')
+})
+
+test('a person can delete a request: hidden from the list and from HQ, history kept', async () => {
+  const { listRequests, listForHq } = await import('../lib/pm/requests.js')
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  const d = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'delete' })
+  assert.ok(d.deleted_at)
+  assert.equal(d.log.at(-1).text, 'Deleted by Jon')
+  assert.equal((await listRequests(db)).requests.length, 0)
+  assert.equal((await listForHq(db, 'in_progress')).requests.length, 0)
+  const hq = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'late' } }] })
+  assert.match(hq.results[0].skipped, /deleted/)
+})
+
+test('an HQ suggestion of an always-ongoing type is ongoing', async () => {
+  const db = fakeDb()
+  const s = await suggestFromHq(db, { suggest: { kind: 'amazon_ads', title: 'Grow 2-piece', from: 'ads review' } })
+  assert.equal(s.mode, 'on')
 })

@@ -177,7 +177,7 @@ export default function Home() {
     // The mailbox connect result (?connected= / ?mailbox_error=) is read, then cleared, by the mailboxes view.
     if (view === 'mailboxes' && /[?&](connected|mailbox_error)=/.test(window.location.search)) return
     // The Requests view keeps the open request in ?rq= (a refresh or shared link lands on it).
-    const rq = view === 'requests' && sub === 'detail' ? new URLSearchParams(window.location.search).get('rq') : null
+    const rq = view === 'requests' ? new URLSearchParams(window.location.search).get('rq') : null
     const want = HQ_VIEWS.includes(view) ? `/?view=${view}${sub ? `&tab=${sub}` : ''}${rq ? `&rq=${encodeURIComponent(rq)}` : ''}` : '/'
     if (window.location.pathname + window.location.search !== want) window.history.replaceState(window.history.state, '', want)
   }, [view, sub, user])
