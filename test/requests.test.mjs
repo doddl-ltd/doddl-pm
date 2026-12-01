@@ -7,6 +7,7 @@ test('every type has a form ending in Check and send; one-off-only types ignore 
   for (const k of Object.keys(TYPES)) {
     assert.equal(stepsFor(k, 'one').at(-1)[0], 'Check and send')
     if (TYPES[k].oneOnly) assert.deepEqual(stepsFor(k, 'on'), stepsFor(k, 'one'))
+    else if (TYPES[k].onOnly) assert.deepEqual(stepsFor(k, 'one'), stepsFor(k, 'on'))
     else assert.ok(stepsFor(k, 'on').some(([n]) => n === 'How it runs'), k)
   }
 })
@@ -91,4 +92,27 @@ test('HQ suggestions wait for a person; accept drafts the plan', async () => {
   assert.equal(s.stage, 'plan_approval')
   const res = await updateFromHq(db, { updates: [{ id: s.id, op: 'results', results: 'x' }] })
   assert.equal(res.results[0].skipped, 'not live')
+})
+
+test('Amazon ads: always ongoing; the plan says strategy first, the build card by card after sign-off, the cost cap', () => {
+  const c = cleanRequest({ kind: 'amazon_ads', mode: 'one', fields: { mkt: 'US', products: '2-piece cutlery: B0779CZ9FD, B07F82N9HY', q: 'Move all ad spend to the 2-piece cutlery and double its sales', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  assert.equal(c.mode, 'on')
+  assert.equal(c.title, 'Move all ad spend to the 2-piece cutlery and double its sales')
+  assert.throws(() => cleanRequest({ kind: 'amazon_ads', fields: { mkt: 'US', q: 'x', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } }), /Which products\? \(their ASINs\): required/)
+  const plan = Object.fromEntries(planFor(c))
+  assert.match(plan.First, /strategy for you to sign off/)
+  assert.match(plan.Then, /its own card/)
+  assert.match(plan['Claude cost'], /Up to \$3/)
+  assert.match(plan['Out of scope now'], /Video and Sponsored Brands/)
+  assert.equal(plan.Owner, undefined)
+})
+
+test('HQ can hand back the full document behind a summary', async () => {
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'Short', checks: 'Strategy 0123456789ab. Checked.', doc: '# Strategy\n- one' } }] })
+  const row = db.rows.find((x) => x.id === r.id)
+  assert.equal(row.stage, 'output_approval')
+  assert.equal(row.output.doc, '# Strategy\n- one')
 })

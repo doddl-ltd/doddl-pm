@@ -29,6 +29,36 @@ function Rows({ rows }) {
   ))
 }
 const Box = ({ children, style }) => <div style={{ background: C.bg, borderRadius: 12, padding: '12px 16px', ...style }}>{children}</div>
+
+// The full document behind HQ's summary (an Amazon ads strategy): headings, bullets, bold and tables from HQ's markdown,
+// rendered as text (never HTML from the document). Long tables scroll inside their box.
+function Doc({ text }) {
+  const lines = String(text || '').split('\n')
+  const out = []
+  const inline = (s, k) => String(s).split(/(\*\*[^*]+\*\*)/g).map((part, i) => (/^\*\*[^*]+\*\*$/.test(part) ? <strong key={`${k}-${i}`}>{part.slice(2, -2)}</strong> : part))
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (/^\|/.test(l)) {
+      const rows = []
+      while (i < lines.length && /^\|/.test(lines[i])) { if (!/^\|[-| ]+\|$/.test(lines[i])) rows.push(lines[i].replace(/^\||\|$/g, '').split('|').map(c => c.trim())); i++ }
+      i--
+      out.push(
+        <div key={`t${i}`} style={{ overflowX: 'auto', margin: '6px 0' }}>
+          <table style={{ borderCollapse: 'collapse', fontSize: 13, minWidth: '100%' }}>
+            <tbody>{rows.map((r, ri) => <tr key={ri}>{r.map((c, ci) => { const Cell = ri === 0 ? 'th' : 'td'; return <Cell key={ci} style={{ textAlign: 'left', padding: '4px 8px', borderBottom: `1px solid ${C.line2}`, fontWeight: ri === 0 ? 800 : 600, whiteSpace: 'nowrap' }}>{c}</Cell> })}</tr>)}</tbody>
+          </table>
+        </div>,
+      )
+      continue
+    }
+    const h = /^(#{1,3}) (.*)$/.exec(l)
+    if (h) { out.push(<p key={i} style={{ margin: h[1].length === 1 ? '4px 0 8px' : '14px 0 4px', fontSize: h[1].length === 1 ? 17 : h[1].length === 2 ? 15 : 14, fontWeight: 800 }}>{inline(h[2], i)}</p>); continue }
+    const b = /^(\s*)- (.*)$/.exec(l)
+    if (b) { out.push(<p key={i} style={{ margin: '3px 0', paddingLeft: b[1].length ? 28 : 14, textIndent: -10, fontSize: 13.5, lineHeight: 1.45 }}>• {inline(b[2], i)}</p>); continue }
+    if (l.trim()) out.push(<p key={i} style={{ margin: '4px 0', fontSize: 13.5, lineHeight: 1.5 }}>{inline(l, i)}</p>)
+  }
+  return <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{out}</div>
+}
 const Err = ({ children }) => (children ? <p role="alert" style={{ fontSize: 13, fontWeight: 700, color: C.bad, margin: '8px 0 0' }}>{children}</p> : null)
 
 // In doddlHQ the shell owns the title and the tabs: it passes `tab`/`setTab` in and sets `inShell`.
@@ -97,7 +127,7 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const suggestions = reqs.filter(r => r.stage === 'suggested')
-  const pick = (k) => { const m = TYPES[k].oneOnly ? 'one' : mode; setKind(k); setMode(m); setStep(0); setV({}); setErr(''); setTab('form') }
+  const pick = (k) => { const m = TYPES[k].oneOnly ? 'one' : TYPES[k].onOnly ? 'on' : mode; setKind(k); setMode(m); setStep(0); setV({}); setErr(''); setTab('form') }
 
   if (tab === 'form' && kind) {
     const t = TYPES[kind]
@@ -113,7 +143,7 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
       setBusy(true)
       try { const r = await call({ kind, mode, fields: v }); setKind(null); open(r.id) } catch (e) { setErr(e.message) } finally { setBusy(false) }
     }
-    const flow = TRACK[mode].map(([, n], i) => [`${i + 1}. ${n}`, ['You', 'You', 'The agent', 'You', mode === 'on' ? 'Standing work' : 'Live', mode === 'on' ? `${v.owner || 'The owner'}, every ${(v.review || 'quarter').toLowerCase()}` : 'HQ, after 14 days'][i]])
+    const flow = TRACK[mode].map(([, n], i) => [`${i + 1}. ${n}`, ['You', 'You', 'The agent', 'You', mode === 'on' ? 'Standing work' : 'Live', mode === 'on' ? (t.onOnly ? 'HQ: a tracking report every week until you retire it' : `${v.owner || 'The owner'}, every ${(v.review || 'quarter').toLowerCase()}`) : 'HQ, after 14 days'][i]])
     return (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         <Panel style={{ flex: '999 1 560px' }}>
@@ -172,13 +202,13 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
           <Note style={{ marginBottom: 12 }}>{mode === 'on' ? 'Ongoing work keeps running and shows in Standing work once approved.' : 'One-off jobs each close with their results.'}</Note>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
             {Object.entries(TYPES).map(([k, t]) => {
-              const only = mode === 'on' && t.oneOnly
+              const only = (mode === 'on' && t.oneOnly) || (mode === 'one' && t.onOnly)
               return (
                 <button key={k} type="button" onClick={() => pick(k)} style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left', background: '#fff', border: `1px solid ${C.line}`, borderRadius: 14, padding: 16, cursor: 'pointer', minHeight: 132, opacity: only ? 0.7 : 1, font: 'inherit', color: C.ink }}>
                   <IcoBox kind={k} />
                   <span style={{ fontSize: 15, fontWeight: 800 }}>{t.name}</span>
-                  <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600, lineHeight: 1.4 }}>{mode === 'on' && !t.oneOnly ? t.on : t.one}</span>
-                  {only ? <Chip bg={C.grey} fg={C.muted} style={{ alignSelf: 'flex-start' }}>One-off only</Chip> : null}
+                  <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600, lineHeight: 1.4 }}>{t.onOnly || (mode === 'on' && !t.oneOnly) ? t.on : t.one}</span>
+                  {only ? <Chip bg={C.grey} fg={C.muted} style={{ alignSelf: 'flex-start' }}>{t.onOnly ? 'Ongoing only' : 'One-off only'}</Chip> : null}
                 </button>
               )
             })}
@@ -363,8 +393,9 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
               <>
                 <Box style={{ marginTop: 16 }}>
                   <p style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 14 }}>{out ? 'The finished work' : 'The plan'}</p>
-                  <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
+                  <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.kind === 'amazon_ads' ? 'Approving signs the strategy off. HQ then sends each campaign, ad group, set of ads, keywords and budget step to Approvals as its own card; nothing changes on Amazon until you approve each one' : r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
                 </Box>
+                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><Doc text={r.output.doc} /></Box> : null}
                 <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>Note for HQ (needed to change it or park it)</label>
                 <textarea id="rq-note" rows={2} style={{ ...field, resize: 'vertical' }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
                 <Err>{err}</Err>
@@ -386,6 +417,14 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
               </>
             )}
           </Panel>
+          {!out && r.output && r.output.doc ? (
+            <Panel>
+              <details>
+                <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? 'The signed strategy' : 'The finished work'}</summary>
+                <div style={{ marginTop: 10 }}><Doc text={r.output.doc} /></div>
+              </details>
+            </Panel>
+          ) : null}
           <Panel>
             <H2>Questions and notes</H2>
             {(r.thread || []).map((m, i) => (
