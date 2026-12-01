@@ -116,3 +116,18 @@ test('HQ can hand back the full document behind a summary', async () => {
   assert.equal(row.stage, 'output_approval')
   assert.equal(row.output.doc, '# Strategy\n- one')
 })
+
+test('HQ may revise its own output while it waits for approval (a corrected strategy), never once approved', async () => {
+  const db = fakeDb()
+  let r = await createRequest(db, { name: 'Jon' }, { kind: 'amazon_ads', fields: { mkt: 'US', products: 'B0779CZ9FD', q: 'Grow cutlery', goal: 'Double sales', stance: 'Move existing spend (same total)', when: '3 months' } })
+  r = await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v1', checks: 'Strategy 000000000001.' } }] })
+  const res = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v2', checks: 'Strategy 000000000002.', doc: '# v2' }, text: 'Revised from your notes.' }] })
+  const row = db.rows.find((x) => x.id === r.id)
+  assert.equal(res.results[0].stage, 'output_approval')
+  assert.equal(row.output.summary, 'v2')
+  assert.equal(row.log.at(-1).text, 'Revised by HQ: ready for review')
+  await actOnRequest(db, { name: 'Jon' }, { id: r.id, op: 'approve' })
+  const after = await updateFromHq(db, { updates: [{ id: r.id, op: 'made', output: { summary: 'v3' } }] })
+  assert.match(after.results[0].skipped, /not in_progress or output_approval/)
+})
