@@ -8,6 +8,7 @@ import { C, Panel, H2, Note, Chip, Btn, fmtWhen } from './approvals/renderers/re
 import { TYPES, ICONS, LABELS, TRACK, stepsFor, missingIn, waitingOn } from '../lib/pm/requestTypes'
 import { RequestProgress } from './requests/RequestProgress'
 import { RichDoc, chosenDecisions } from './requests/RichDoc'
+import AdsStrategy from './requests/AdsStrategy'
 import { nextPickup, ukTime, usualMinutes } from '../lib/pm/requestProgress'
 
 const TONE = { warn: [C.warnBg, C.warn], ok: [C.okBg, C.ok], info: [C.soft, C.indigo], grey: [C.grey, C.muted], on: [C.blueBg, C.blue] }
@@ -99,7 +100,7 @@ export default function RequestsView({ user, isMobile, tab: shellTab, setTab: sh
   useEffect(() => { if (onWaiting && list !== null) onWaiting(waiting.length) }, [onWaiting, list, waiting.length])
 
   return (
-    <div style={{ maxWidth: 1180, margin: inShell ? 0 : '0 auto', fontFamily: "'Nunito', sans-serif", color: C.ink }}>
+    <div style={{ maxWidth: tab === 'detail' ? 1480 : 1180, margin: inShell ? 0 : '0 auto', fontFamily: "'Nunito', sans-serif", color: C.ink }}>
       {inShell ? null : <>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 320px' }}>
@@ -370,6 +371,8 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
   const [bg, fg] = tone(t)
   const deciding = isWaiting(r)
   const out = r.stage === 'output_approval'
+  const ads = r.kind === 'amazon_ads' && !!(r.output && r.output.doc)
+  const pick = async (d) => { setSaving(`${d.n}${d.k}`); setErr(''); try { await call({ id: r.id, op: 'reply', text: d.msg }) } catch (e) { setErr(e.message) } finally { setSaving(null) } }
   const run = async (body, after) => { setBusy(true); setErr(''); try { await call(body); after && after() } catch (e) { setErr(e.message) } finally { setBusy(false) } }
   const parent = r.parent_id ? reqs.find(x => x.id === r.parent_id) : null
   const status = {
@@ -387,7 +390,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
     <>
       <button type="button" onClick={back} style={{ background: 'none', border: 0, font: "800 14px 'Nunito', sans-serif", color: C.indigo, cursor: 'pointer', minHeight: 34, marginBottom: 10, padding: 0 }}>‹ All requests</button>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-        <div style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ flex: ads ? '1 1 100%' : '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <Panel>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <div style={{ minWidth: 0 }}><p style={{ margin: 0, fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: C.muted }}>{TYPES[r.kind].name} · asked by {r.asked_by}</p><p style={{ margin: '4px 0 0', fontSize: isMobile ? 20 : 24, fontWeight: 800, lineHeight: 1.25 }}>{r.title}</p></div>
@@ -397,18 +400,22 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
             <RequestProgress r={r} reqs={reqs} />
             {deciding ? (
               <>
-                <Box style={{ marginTop: 16 }}>
+                {ads && out ? null : <Box style={{ marginTop: 16 }}>
                   <p style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 14 }}>{out ? 'The finished work' : 'The plan'}</p>
                   <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.kind === 'amazon_ads' ? 'Approving signs the strategy off. HQ then sends each campaign, ad group, set of ads, keywords and budget step to Approvals as its own card; nothing changes on Amazon until you approve each one' : r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
-                </Box>
-                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosenDecisions(r.thread)} saving={saving} onPick={async (d) => { setSaving(`${d.n}${d.k}`); setErr(''); try { await call({ id: r.id, op: 'reply', text: d.msg }) } catch (e) { setErr(e.message) } finally { setSaving(null) } }} /></Box> : null}
-                <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>Note for HQ (needed to change it or park it)</label>
+                </Box>}
+                {ads && out ? <div style={{ marginTop: 16 }}><AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></div> : null}
+                {!ads && out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} chosen={chosenDecisions(r.thread)} saving={saving} onPick={pick} /></Box> : null}
+                <div style={ads ? { position: 'sticky', bottom: 0, zIndex: 5, background: '#fff', borderTop: `2px solid ${C.indigo}`, margin: '16px -20px -18px', padding: '10px 20px 14px', boxShadow: '0 -6px 18px rgba(25,14,62,.08)' } : {}}>
+                <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: ads ? '0 0 6px' : '14px 0 6px' }}>{ads ? 'Sign off the strategy, or send it back with a note' : 'Note for HQ (needed to change it or park it)'}</label>
                 <textarea id="rq-note" rows={2} style={{ ...field, resize: 'vertical' }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
                 <Err>{err}</Err>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   <Btn primary disabled={busy} onClick={() => run({ id: r.id, op: 'approve' }, () => setNote(''))}>{out ? (r.mode === 'on' ? 'Approve and start running' : 'Approve and go live') : 'Approve plan'}</Btn>
                   <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'change', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>{out ? 'Send back' : 'Change it'}</Btn>
                   <Btn disabled={busy} onClick={() => (note.trim() ? run({ id: r.id, op: 'park', note }, () => setNote('')) : setErr('Add a note for HQ first'))}>Not now</Btn>
+                  {ads ? <span style={{ alignSelf: 'center', fontSize: 12.5, color: C.muted }}>Signing off sends nothing to Amazon: each campaign, keyword set and switch-off then comes to Approvals as its own card.</span> : null}
+                </div>
                 </div>
               </>
             ) : (
@@ -427,7 +434,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
             <Panel>
               <details>
                 <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? (['running', 'closed'].includes(r.stage) ? 'The signed strategy' : 'The latest strategy (not signed off)') : 'The finished work'}</summary>
-                <div style={{ marginTop: 10 }}><RichDoc text={r.output.doc} /></div>
+                <div style={{ marginTop: 10 }}>{ads ? <AdsStrategy doc={r.output.doc} data={r.output.data} chosen={chosenDecisions(r.thread)} /> : <RichDoc text={r.output.doc} />}</div>
               </details>
             </Panel>
           ) : null}
@@ -446,7 +453,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
             </div>
           </Panel>
         </div>
-        <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={ads ? { flex: '1 1 100%', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18, alignItems: 'start' } : { flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
           <Panel>
             <H2>Details</H2>
             <Rows rows={[['Kind', r.mode === 'on' ? 'Ongoing' : 'One-off'], ['Asked by', r.asked_by], ['Asked', fmtWhen(r.created_at)], ['Agent', r.agent || TYPES[r.kind].agent], ...(r.mode === 'on' ? [['Owner', r.owner || 'Not set'], ['Runs', r.cadence || 'Not set'], ['Review every', r.review_every || 'Not set']] : []), ...Object.entries(f).filter(([k, x]) => x && !['q', 'owner', 'cad', 'review'].includes(k)).map(([k, x]) => [LABELS[k] || k, x])]} />
