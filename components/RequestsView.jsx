@@ -72,7 +72,16 @@ export default function RequestsView({ user, isMobile, tab: shellTab, setTab: sh
   const setTab = shellSetTab || setOwnTab
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
-  const [sel, setSel] = useState(null)
+  // The open request lives in the URL (?rq=<id>), so a refresh or a shared link lands on it.
+  const [sel, setSelState] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('rq') : null))
+  const setSel = (id) => {
+    setSelState(id)
+    if (typeof window === 'undefined') return
+    const u = new URL(window.location.href)
+    if (id) u.searchParams.set('rq', id); else u.searchParams.delete('rq')
+    window.history.replaceState(window.history.state, '', u.toString())
+  }
+  useEffect(() => { if (sel && tab !== 'detail') setTab('detail') }, [])
   const load = async () => {
     const r = await apiFetch('/api/requests')
     const j = await r.json().catch(() => ({}))
@@ -122,7 +131,7 @@ export default function RequestsView({ user, isMobile, tab: shellTab, setTab: sh
       {list !== null && tab === 'board' ? <Board reqs={reqs} user={user} open={open} isMobile={isMobile} /> : null}
       {list !== null && tab === 'standing' ? <Standing reqs={reqs} call={call} open={open} /> : null}
       {list !== null && tab === 'inbox' ? <Inbox reqs={waiting} open={open} /> : null}
-      {list !== null && tab === 'detail' ? <Detail r={reqs.find(x => x.id === sel)} reqs={reqs} call={call} open={open} back={() => setTab('board')} isMobile={isMobile} /> : null}
+      {list !== null && tab === 'detail' ? <Detail r={reqs.find(x => x.id === sel)} reqs={reqs} call={call} open={open} back={() => { setSel(null); setTab('board') }} isMobile={isMobile} /> : null}
     </div>
   )
 }
