@@ -425,7 +425,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
           {!out && r.output && r.output.doc ? (
             <Panel>
               <details>
-                <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? 'The signed strategy' : 'The finished work'}</summary>
+                <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? (['running', 'closed'].includes(r.stage) ? 'The signed strategy' : 'The latest strategy (not signed off)') : 'The finished work'}</summary>
                 <div style={{ marginTop: 10 }}><RichDoc text={r.output.doc} /></div>
               </details>
             </Panel>
