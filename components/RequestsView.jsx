@@ -6,6 +6,9 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from '../lib/supabase'
 import { C, Panel, H2, Note, Chip, Btn, fmtWhen } from './approvals/renderers/reviewKit'
 import { TYPES, ICONS, LABELS, TRACK, stepsFor, missingIn, waitingOn } from '../lib/pm/requestTypes'
+import { RequestProgress } from './requests/RequestProgress'
+import { RichDoc } from './requests/RichDoc'
+import { nextPickup, ukTime, usualMinutes } from '../lib/pm/requestProgress'
 
 const TONE = { warn: [C.warnBg, C.warn], ok: [C.okBg, C.ok], info: [C.soft, C.indigo], grey: [C.grey, C.muted], on: [C.blueBg, C.blue] }
 const tone = (t) => TONE[t] || TONE.grey
@@ -76,6 +79,11 @@ export default function RequestsView({ user, isMobile, tab: shellTab, setTab: sh
     setList(j.requests || [])
   }
   useEffect(() => { load().catch(e => setError(e.message)) }, [])
+  // While the screen is open, refresh every 30 s so progress, ETAs and "Waiting on me" stay current.
+  useEffect(() => {
+    const id = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState === 'visible') load().catch(() => undefined) }, 30000)
+    return () => clearInterval(id)
+  }, [])
   const call = async (body) => {
     const r = await apiFetch('/api/requests', { method: 'POST', body: JSON.stringify(body) })
     const j = await r.json().catch(() => ({}))
@@ -174,6 +182,7 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
         <Panel style={{ flex: '1 1 300px' }}>
           <H2>What happens next</H2>
           <Note style={{ marginBottom: 8 }}>Goes to: {t.agent}</Note>
+          <Note style={{ marginBottom: 8, color: C.indigo, fontWeight: 700 }}>{(() => { const n = nextPickup(Date.now()); const u = usualMinutes(kind, reqs); return `After you approve the plan, HQ picks it up at ${n ? ukTime(n) : 'its next run'} (it runs at 40 past each hour, 07:40 to 21:40 UK in winter) and ${kind === 'amazon_ads' ? 'the strategy' : 'the answer'} is back about ${u} minutes later.` })()}</Note>
           <Rows rows={flow} />
         </Panel>
       </div>
@@ -240,7 +249,7 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
 }
 
 // ─── All requests ─────────────────────────────────────────────────────────────
-function Card({ r, open }) {
+function Card({ r, reqs, open }) {
   const [w, t] = waitingOn(r)
   const [bg, fg] = tone(t)
   return (
@@ -248,6 +257,7 @@ function Card({ r, open }) {
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 11.5, fontWeight: 800, color: C.faint }}><span>{TYPES[r.kind].name}</span><span>{ago(r.updated_at)}</span></span>
       <span style={{ display: 'block', fontWeight: 800, fontSize: 14, margin: '4px 0 8px', lineHeight: 1.3 }}>{r.title}</span>
       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{modeChip(r.mode)}<Chip bg={bg} fg={fg}>{w}</Chip></span>
+      <RequestProgress r={r} reqs={reqs || []} compact />
     </button>
   )
 }
@@ -269,7 +279,7 @@ function Board({ reqs, user, open, isMobile }) {
               return (
                 <div key={label} style={{ background: '#EFECF5', borderRadius: 14, padding: 12, minWidth: 0 }}>
                   <p style={{ margin: '2px 4px 0', fontSize: 11.5, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: C.muted }}>{label} · {items.length}</p>
-                  {items.map(r => <Card key={r.id} r={r} open={open} />)}
+                  {items.map(r => <Card key={r.id} r={r} reqs={reqs} open={open} />)}
                 </div>
               )
             })}
@@ -357,9 +367,6 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
   if (!r) return <Panel><Note>That request is not in the list. <button type="button" onClick={back} style={{ background: 'none', border: 0, color: C.indigo, fontWeight: 800, cursor: 'pointer' }}>Back to all requests</button></Note></Panel>
   const [w, t] = waitingOn(r)
   const [bg, fg] = tone(t)
-  const track = TRACK[r.mode]
-  const order = track.map(([k]) => k)
-  const pos = r.stage === 'running' ? order.indexOf('running') : order.indexOf(r.stage)
   const deciding = isWaiting(r)
   const out = r.stage === 'output_approval'
   const run = async (body, after) => { setBusy(true); setErr(''); try { await call(body); after && after() } catch (e) { setErr(e.message) } finally { setBusy(false) } }
@@ -386,16 +393,14 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
               <span style={{ display: 'flex', gap: 6 }}>{modeChip(r.mode)}<Chip bg={bg} fg={fg}>{w}</Chip></span>
             </div>
             {parent ? <Note style={{ marginTop: 6 }}>A change to <button type="button" onClick={() => open(parent.id)} style={{ background: 'none', border: 0, padding: 0, color: C.indigo, fontWeight: 800, cursor: 'pointer' }}>{parent.title}</button></Note> : null}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 16 }}>
-              {track.map(([k, label], i) => { const [b, c] = ['parked', 'declined', 'suggested'].includes(r.stage) ? [C.grey, C.faint] : i < pos ? tone('ok') : i === pos ? [C.indigo, '#fff'] : [C.grey, C.faint]; return <Chip key={k} bg={b} fg={c}>{label}</Chip> })}
-            </div>
+            <RequestProgress r={r} reqs={reqs} />
             {deciding ? (
               <>
                 <Box style={{ marginTop: 16 }}>
                   <p style={{ margin: '0 0 4px', fontWeight: 800, fontSize: 14 }}>{out ? 'The finished work' : 'The plan'}</p>
                   <Rows rows={out ? [['Made', (r.output && r.output.summary) || '–'], ...(r.output && r.output.link ? [['Preview', <a key="l" href={r.output.link} target="_blank" rel="noreferrer">Open it</a>]] : []), ['Checks', (r.output && r.output.checks) || 'Brand and claims checks run before it reaches you'], ['Goes live', r.kind === 'amazon_ads' ? 'Approving signs the strategy off. HQ then sends each campaign, ad group, set of ads, keywords and budget step to Approvals as its own card; nothing changes on Amazon until you approve each one' : r.mode === 'on' ? `When you approve; then it runs ${(r.cadence || 'on its schedule').toLowerCase()}` : 'When you approve']] : (r.plan || []).map(p => [p.k, p.v])} />
                 </Box>
-                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><Doc text={r.output.doc} /></Box> : null}
+                {out && r.output && r.output.doc ? <Box style={{ marginTop: 12, background: '#fff', border: `1px solid ${C.line}` }}><p style={{ margin: '0 0 6px', fontWeight: 800, fontSize: 14 }}>The full {r.kind === 'amazon_ads' ? 'strategy' : 'document'}</p><RichDoc text={r.output.doc} onPick={(t) => { setReply(t); if (typeof document !== 'undefined') { const el = document.getElementById('rq-reply'); if (el) el.focus() } }} /></Box> : null}
                 <label htmlFor="rq-note" style={{ display: 'block', fontSize: 13, fontWeight: 800, margin: '14px 0 6px' }}>Note for HQ (needed to change it or park it)</label>
                 <textarea id="rq-note" rows={2} style={{ ...field, resize: 'vertical' }} value={note} onChange={e => { setNote(e.target.value); setErr('') }} />
                 <Err>{err}</Err>
@@ -421,7 +426,7 @@ function Detail({ r, reqs, call, open, back, isMobile }) {
             <Panel>
               <details>
                 <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 15, minHeight: 34 }}>{r.kind === 'amazon_ads' ? 'The signed strategy' : 'The finished work'}</summary>
-                <div style={{ marginTop: 10 }}><Doc text={r.output.doc} /></div>
+                <div style={{ marginTop: 10 }}><RichDoc text={r.output.doc} /></div>
               </details>
             </Panel>
           ) : null}
