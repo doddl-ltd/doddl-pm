@@ -182,7 +182,7 @@ function NewRequest({ reqs, isMobile, call, open, tab, setTab }) {
         <Panel style={{ flex: '1 1 300px' }}>
           <H2>What happens next</H2>
           <Note style={{ marginBottom: 8 }}>Goes to: {t.agent}</Note>
-          <Note style={{ marginBottom: 8, color: C.indigo, fontWeight: 700 }}>{(() => { const n = nextPickup(Date.now()); const u = usualMinutes(kind, reqs); return `After you approve the plan, HQ picks it up at ${n ? ukTime(n) : 'its next run'} (it runs at 40 past each hour, 07:40 to 21:40 UK in winter) and ${kind === 'amazon_ads' ? 'the strategy' : 'the answer'} is back about ${u} minutes later.` })()}</Note>
+          <Note style={{ marginBottom: 8, color: C.indigo, fontWeight: 700 }}>{(() => { const n = nextPickup(Date.now()); const u = usualMinutes(kind, reqs); return `After you approve the plan, HQ starts straight away and ${kind === 'amazon_ads' ? 'the strategy' : 'the answer'} is usually back in about ${u} minutes.${n ? '' : ''}` })()}</Note>
           <Rows rows={flow} />
         </Panel>
       </div>

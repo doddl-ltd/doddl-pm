@@ -14,7 +14,8 @@ test('next pickup: minute 40 between 06:40 and 20:40 UTC', () => {
 test('waiting, running with progress lines, late, failed, ready', () => {
   const now = at('2026-12-01T10:34:00Z')
   const w = progressOf({ ...base, stage: 'in_progress' }, [], now)
-  assert.equal(w.state, 'waiting'); assert.equal(w.at, 2); assert.match(w.line, /HQ picks this up at 10:40 \(in 6 min\), then it takes about 10 min/)
+  assert.equal(w.state, 'waiting'); assert.equal(w.at, 2); assert.match(w.line, /hourly run picks it up at 10:40 \(in 6 min\), then it takes about 10 min/)
+  assert.match(progressOf({ ...base, stage: 'in_progress' }, [], at('2026-12-01T10:18:00Z')).line, /^HQ starts now \(set going at 10:16\)/)
   const thread = [{ who: 'HQ', at: '2026-12-01T10:40:30Z', text: 'Started: writing your strategy.' }, { who: 'HQ', at: '2026-12-01T10:42:00Z', text: 'Progress: read the hub and the live account.' }]
   const r = progressOf({ ...base, stage: 'in_progress', thread }, [], at('2026-12-01T10:44:00Z'))
   assert.equal(r.state, 'running'); assert.equal(r.at, 3); assert.match(r.line, /Writing your strategy · started 10:40 · usually about 10 min/)
