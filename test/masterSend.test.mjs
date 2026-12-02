@@ -47,14 +47,15 @@ test('English market: copy, attributes, removals and image slots against the mas
   assert.equal(by.main_product_image_locator, undefined)
   assert.equal(by.recommended_browse_nodes, undefined) // category IDs are per store, never sent
   assert.equal(by['Bullet 1'], undefined)
-  assert.ok(p.skipped.some(s => s.name === 'item_dimensions' && /Seller Central/.test(s.why)))
+  // attributes with parts go as Amazon's structured value (HQ #112, 2026-12-02), or are listed when PM cannot structure them
+  assert.ok(by.item_dimensions ? Array.isArray(JSON.parse(by.item_dimensions.to)) : p.skipped.some(s => s.name === 'item_dimensions'))
 })
 
-test('non-English market: measures are skipped; copy and words wait for an approved translation', () => {
+test('non-English market: measures go structured; copy and words wait for an approved translation', () => {
   const p = planMarket({ master, market: 'DE', product: product([['color', 'Blau'], ['item_weight', '100 grams']]), fields: fields({ Title: 'doddl Besteck' }), held: [] })
-  // a measure (value + unit) is never sent: Seller Central (2026-11-24)
-  assert.ok(!p.changes.some(c => c.name === 'item_weight'))
-  assert.ok(p.skipped.some(s => s.name === 'item_weight' && /measure/.test(s.why)))
+  // a measure (value + unit) is sent as Amazon's structured value in every store (no words to translate; HQ #112)
+  const w = p.changes.find(c => c.name === 'item_weight')
+  assert.ok(!w || JSON.parse(w.to)[0].unit)
   assert.ok(!p.changes.some(c => c.name === 'Title' || c.name === 'color'))
   assert.ok(p.skipped.some(s => s.name === 'Title' && /not translated/.test(s.why)))
   const m2 = { ...master, variants: { DE: { status: 'approved', approved_by: 'Jon', copy: { ...master.copy, title: 'doddl Kinderbesteck-Set' }, attributes: { color: 'Indigoblau' } } } }
