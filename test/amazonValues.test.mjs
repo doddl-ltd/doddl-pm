@@ -6,8 +6,8 @@ import { planMarket } from '../lib/pm/masterSend.js'
 test('flat master text becomes Amazon structured values', () => {
   assert.deepEqual(toAmazonValue('item_dimensions', 'length: 15 centimeters; width: 11 centimeters; height: 3.8 centimeters'), [{ length: { value: 15, unit: 'centimeters' }, width: { value: 11, unit: 'centimeters' }, height: { value: 3.8, unit: 'centimeters' } }])
   assert.deepEqual(toAmazonValue('item_weight', '106 grams'), [{ value: 106, unit: 'grams' }])
-  assert.deepEqual(toAmazonValue('unit_count', 'type: count; 1'), [{ value: 1, type: { value: 'count' } }])
-  assert.deepEqual(toAmazonValue('included_components', 'Fork | Spoon'), [{ value: 'Fork' }, { value: 'Spoon' }])
+  assert.deepEqual(toAmazonValue('unit_count', 'type: count; 1', 'en_US'), [{ value: 1, type: { value: 'count', language_tag: 'en_US' } }])
+  assert.deepEqual(toAmazonValue('included_components', 'Fork | Spoon'), [{ value: 'Fork', language_tag: 'en_GB' }, { value: 'Spoon', language_tag: 'en_GB' }])
   assert.equal(toAmazonValue('item_weight', 'heavy'), null)
   assert.equal(isWordsList('material', 'Plastic | Stainless Steel'), true)
   assert.equal(isWordsList('item_weight', '106 grams'), false)
@@ -38,10 +38,21 @@ test('the plan sends identity fields from an approved master and structured part
   assert.ok(by.manufacturer, 'manufacturer is sent when the page shows another seller value')
   assert.deepEqual(JSON.parse(by.item_weight.to), [{ value: 106, unit: 'grams' }])
   assert.ok(by.item_dimensions, 'our listing lacks dimensions, so they are sent even though the page agrees')
-  assert.deepEqual(JSON.parse(by.included_components.to), [{ value: 'Fork' }, { value: 'Spoon' }])
+  assert.deepEqual(JSON.parse(by.included_components.to).map((x) => x.value), ['Fork', 'Spoon'])
   const de = planMarket({ master, market: 'DE', product, fields: [], held: [] })
   assert.ok(de.skipped.some((s) => s.name === 'included_components'), 'words need the store translation')
   assert.ok(de.changes.some((c) => c.name === 'item_weight'), 'measures go everywhere')
   const draft = planMarket({ master: { ...master, status: 'draft' }, market: 'UK', product, fields: [], held: [] })
   assert.ok(!draft.changes.some((c) => c.name === 'brand'))
+})
+
+test('brand / manufacturer / model cards are never approved automatically', async () => {
+  const { preApproval } = await import('../lib/pm/hq.js')
+  const masters = [{ asin: 'A', status: 'approved', variants: {} }]
+  assert.ok(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master', name: 'item_weight' }], masters))
+  assert.equal(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master', name: 'brand' }], masters), null)
+})
+
+test('language tags do not make the same value look different', () => {
+  assert.equal(sameParts('material', JSON.stringify([{ value: 'Plastic', language_tag: 'en_US' }, { value: 'Stainless Steel', language_tag: 'en_US' }]), 'Plastic | Stainless Steel'), true)
 })
