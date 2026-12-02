@@ -77,3 +77,8 @@ test('every master attribute: size plain, unit count in the store word, lists fr
   const fr = planMarket({ master, market: 'FR', product, fields: [], held: [] })
   assert.ok(!fr.changes.some((c) => ['unit_count', 'included_components', 'size'].includes(c.name)), 'no approved FR translation: words wait')
 })
+
+test('unit count type words compare without case', async () => {
+  const { sameParts } = await import('../lib/pm/amazonValues.js')
+  assert.equal(sameParts('unit_count', 'type: Count; 3', '[{"value":3,"type":{"value":"count","language_tag":"en_US"}}]'), true)
+})
