@@ -8,7 +8,9 @@ test('starts HQ only when a person sets a runnable request going', () => {
   assert.equal(shouldDispatch({ stage: 'output_approval' }, { kind: 'report', stage: 'in_progress' }), 'sent back')
   assert.equal(shouldDispatch({ stage: 'parked' }, { kind: 'amazon_ads', stage: 'in_progress' }), 'reopened')
   assert.equal(shouldDispatch({ stage: 'plan_approval' }, { kind: 'campaign', stage: 'in_progress' }), null)
-  assert.equal(shouldDispatch({ stage: 'output_approval' }, { kind: 'amazon_ads', stage: 'running' }), null)
+  assert.equal(shouldDispatch({ stage: 'output_approval' }, { kind: 'amazon_ads', stage: 'running' }), 'signed off')
+  assert.equal(shouldDispatch({ stage: 'output_approval' }, { kind: 'report', stage: 'running' }), null)
+  assert.equal(shouldDispatch({ stage: 'running' }, { kind: 'amazon_ads', stage: 'running' }), null)
   assert.equal(shouldDispatch({ stage: 'in_progress' }, { kind: 'amazon_ads', stage: 'in_progress' }), null)
 })
 
