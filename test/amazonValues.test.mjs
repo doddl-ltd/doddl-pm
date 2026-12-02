@@ -46,11 +46,11 @@ test('the plan sends identity fields from an approved master and structured part
   assert.ok(!draft.changes.some((c) => c.name === 'brand'))
 })
 
-test('brand / manufacturer / model cards are never approved automatically', async () => {
+test('brand / manufacturer / model from the approved master go out on the master approval (no separate card)', async () => {
   const { preApproval } = await import('../lib/pm/hq.js')
   const masters = [{ asin: 'A', status: 'approved', variants: {} }]
   assert.ok(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master', name: 'item_weight' }], masters))
-  assert.equal(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master', name: 'brand' }], masters), null)
+  assert.ok(preApproval([{ asin: 'A', marketplace: 'UK', source: 'master', name: 'brand' }], masters))
 })
 
 test('language tags do not make the same value look different', () => {
