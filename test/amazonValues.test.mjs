@@ -56,3 +56,24 @@ test('brand / manufacturer / model from the approved master go out on the master
 test('language tags do not make the same value look different', () => {
   assert.equal(sameParts('material', JSON.stringify([{ value: 'Plastic', language_tag: 'en_US' }, { value: 'Stainless Steel', language_tag: 'en_US' }]), 'Plastic | Stainless Steel'), true)
 })
+
+test('every master attribute: size plain, unit count in the store word, lists from the glossary, colour in parts held', async () => {
+  const { glossaryList } = await import('../lib/pm/amazonValues.js')
+  assert.equal(glossaryList('Knife | Fork | Spoon', 'DE'), 'Messer | Gabel | Löffel')
+  assert.equal(glossaryList('Plastic | Stainless Steel', 'SE'), 'Plast | Rostfritt stål')
+  assert.equal(glossaryList('Knife | Bowl', 'DE'), null)
+  const master = { status: 'approved', approved_by: 'Jon', copy: {}, variants: { DE: { status: 'approved', approved_by: 'Jon', copy: {}, attributes: { size: '3 Stück' } } }, attributes: [
+    { name: 'size', value: '3 Piece', keep: true }, { name: 'unit_count', value: 'type: count; 1', keep: true },
+    { name: 'included_components', value: 'Knife | Fork | Spoon', keep: true }, { name: 'color', value: 'Indigo', keep: true },
+  ] }
+  const product = { sku: 'X', attributes: [{ name: 'size', source: 'page', value: '3 Count (Pack of 1)' }, { name: 'unit_count', source: 'page', value: 'type: stück; 10' }, { name: 'color', source: 'page', value: 'Blue | Indigo' }] }
+  const de = planMarket({ master, market: 'DE', product, fields: [], held: [] })
+  const by = Object.fromEntries(de.changes.map((c) => [c.name, c]))
+  assert.equal(by.size.to, '3 Stück')
+  assert.deepEqual(JSON.parse(by.unit_count.to), [{ value: 1, type: { value: 'stück', language_tag: 'de_DE' } }])
+  assert.deepEqual(JSON.parse(by.included_components.to).map((x) => x.value), ['Messer', 'Gabel', 'Löffel'])
+  assert.equal(by.color, undefined)
+  assert.ok(de.changes.every((c) => c.reviewed_by === 'Jon'))
+  const fr = planMarket({ master, market: 'FR', product, fields: [], held: [] })
+  assert.ok(!fr.changes.some((c) => ['unit_count', 'included_components', 'size'].includes(c.name)), 'no approved FR translation: words wait')
+})

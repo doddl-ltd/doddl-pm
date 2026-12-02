@@ -147,9 +147,9 @@ test('several values (" | ") are never sent as one string: a known list goes as 
   const m = master({ attributes: [{ name: 'material', value: 'Plastic | Silicone' }, { name: 'theme', value: 'Classic' }, { name: 'color', value: 'Dusky Rose' }] })
   const product = { asin: m.asin, marketplace: 'US', sku: 'DOD053', attributes: [{ name: 'material', value: 'Plastic' }, { name: 'theme', value: 'Classic | Modern' }, { name: 'color', value: 'Pink' }] }
   const p = planMarket({ master: m, market: 'US', product, fields: [], held: [] })
-  assert.deepEqual(p.changes.filter((c) => c.kind === 'attribute' && !/image_locator/.test(c.name)).map((c) => c.name).sort(), ['color', 'material'])
+  assert.deepEqual(p.changes.filter((c) => c.kind === 'attribute' && !/image_locator/.test(c.name)).map((c) => c.name).sort(), ['color', 'material', 'theme'])
   assert.deepEqual(JSON.parse(p.changes.find((c) => c.name === 'material').to).map((x) => x.value), ['Plastic', 'Silicone'])
-  assert.deepEqual(p.skipped.filter((x) => /several parts/.test(x.why)).map((x) => x.name).sort(), ['theme'])
+  assert.equal(p.changes.find((c) => c.name === 'theme').to, 'Classic') // a plain master value replaces Amazon's list
 })
 
 test("a child's parent link is saved as the parent's seller SKU; an ASIN is refused (DOD053 UK, 2026-11-18)", async () => {
