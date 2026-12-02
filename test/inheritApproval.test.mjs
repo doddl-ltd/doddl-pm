@@ -22,3 +22,9 @@ test('changed words, or a different sister, do not inherit', () => {
   assert.equal(inheritApproval(edited, approved, 'FR'), null)
   assert.equal(inheritApproval(me, { ...approved, asin: 'X' }, 'FR'), null)
 })
+
+test('replacing translations keeps only the English stores reviews', async () => {
+  const { englishReviews } = await import('../lib/pm/translationShare.js')
+  assert.deepEqual(Object.keys(englishReviews({ reviews: { UK: { status: 'approved' }, DE: { status: 'approved' }, US: {} } })).sort(), ['UK', 'US'])
+  assert.deepEqual(englishReviews(null), {})
+})
